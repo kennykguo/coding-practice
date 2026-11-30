@@ -1,6 +1,6 @@
 """
 Regenerates tests.json.gz for every problem from the reference solutions.
-Usage: python3 practice/_reference/gen.py
+Usage: python3 practice-env-1/_reference/gen.py
 """
 import gzip
 import json

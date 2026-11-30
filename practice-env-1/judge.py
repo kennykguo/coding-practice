@@ -1,11 +1,11 @@
 """
 Local judge for the practice problems.
 
-  python3 practice/judge.py 04            # judge one problem (number or folder name)
-  python3 practice/judge.py               # judge every problem, print a scoreboard
-  python3 practice/judge.py 04 --samples  # only the visible sample tests
-  python3 practice/judge.py 04 --reveal   # show input/expected/output for failing hidden tests too
-  python3 practice/judge.py 04 --time-limit 4   # enforce a per-test time limit (off by default)
+  python3 practice-env-1/judge.py 04            # judge one problem (number or folder name)
+  python3 practice-env-1/judge.py               # judge every problem, print a scoreboard
+  python3 practice-env-1/judge.py 04 --samples  # only the visible sample tests
+  python3 practice-env-1/judge.py 04 --reveal   # show input/expected/output for failing hidden tests too
+  python3 practice-env-1/judge.py 04 --time-limit 4   # enforce a per-test time limit (off by default)
 
 Each problem folder holds solution.py (yours) and tests.json.gz (samples + hidden tests).
 """
