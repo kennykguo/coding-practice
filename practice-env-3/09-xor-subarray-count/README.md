@@ -1,7 +1,6 @@
 # 09 · Count Subarrays With XOR k
 
-**Optional. Time box: 25 min.** "XOR" is a listed phone-screen topic. The exact prompt is not public.
-This drills the most transferable XOR pattern: prefix XOR with a hash map.
+**Optional. Time box: 25 min.** This drills the most transferable XOR pattern: prefix XOR with a hash map.
 
 ```python
 def count_xor_subarrays(nums: list[int], k: int) -> int

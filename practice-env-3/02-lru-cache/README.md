@@ -1,7 +1,6 @@
 # 02 · LRU Cache
 
-**Priority: high. Time box: 35 min.** "Hash Cache" is a listed phone-screen topic. The exact prompt is not
-public, so this drills the standard LRU cache problem.
+**Priority: high. Time box: 35 min.** The standard LRU cache problem.
 
 Implement a cache with a fixed capacity that evicts the **least recently used** key.
 
@@ -18,8 +17,8 @@ class LRUCache:
   the cache hold more than `capacity` keys, remove the least recently used key.
 - `get` and `put` must each take O(1) average time.
 
-**Part 2:** if you used `OrderedDict`, write it again with a `dict` and your own doubly linked list. Interviewers
-often ask for this. The judge reminds you when it sees `OrderedDict` in your file.
+**Part 2:** if you used `OrderedDict`, write it again with a `dict` and your own doubly linked list. This is a common
+follow-up. The judge reminds you when it sees `OrderedDict` in your file.
 
 ## Examples
 

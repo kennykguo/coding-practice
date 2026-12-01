@@ -1,8 +1,7 @@
 # 03 · Buffered File Reader
 
-**Priority: high. Time box: 35 min (Part 1 ≈ 25, Part 2 ≈ 10).** "File IO" is a listed phone-screen topic.
-The exact prompt is not public. This is the classic "read N characters given read4, called many times"
-problem, with strings in place of the char buffer, plus a `read_line` part.
+**Priority: high. Time box: 35 min (Part 1 ≈ 25, Part 2 ≈ 10).** This is the classic "read N characters
+given read4, called many times" problem, with strings in place of the char buffer, plus a `read_line` part.
 
 You get a function `read4()`. Each call returns the next **1 to 4** characters of a file as a `str`, and `""`
 at the end of the file. Build a reader on top of it.

@@ -1,8 +1,7 @@
 # 05 · DMA Transfer Planner
 
-**Priority: high. Time box: 45 min, as a timed mock.** An embedded-SWE candidate reported a DMA
-transfer problem across write streams and destination regions of different sizes. This is a practice version
-of that idea: offsets, partial copies, and boundary cases.
+**Priority: high. Time box: 45 min, as a timed mock.** Copying one byte stream across
+source and destination regions of different sizes: offsets, partial copies, and boundary cases.
 
 ```python
 def plan_transfers(src_lengths: list[int], dst_capacities: list[int],

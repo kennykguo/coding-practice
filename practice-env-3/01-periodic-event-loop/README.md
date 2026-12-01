@@ -1,9 +1,6 @@
 # 01 · Periodic Event Loop
 
 **Priority: highest. Time box: 45 min (Part 1 ≈ 30, Part 2 ≈ 10, follow-ups 5).**
-A candidate reported this shape in a 2026 software-engineer live coding screen: implement an event loop
-that accepts new events, runs each one on its own period, and uses the callback's return value to decide
-whether it runs again. The exact interface below is a practice version.
 
 Implement a single-threaded event loop on a **simulated clock** (integer time, no real sleeping).
 
