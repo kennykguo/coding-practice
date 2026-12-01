@@ -1,20 +1,41 @@
+import heapq
+
 class EventLoop:
     def __init__(self):
-        pass
+        self.heap = []
+        self.id = 0
+        self.clock = 0
+        self.active_ids = set()
 
     def register(self, first_due: int, period: int, callback) -> int:
-        """Schedule callback(now) to run first at first_due. Return the event id (0, 1, 2, ...)."""
-        raise NotImplementedError
+        heapq.heappush(self.heap, (first_due, self.id, period, callback))
+        self.active_ids.add(self.id)
+        temp = self.id
+        self.id +=1
+        return temp
+
 
     def run_until(self, t: int) -> None:
-        """Advance the simulated clock to t, running every callback due at or before t."""
-        raise NotImplementedError
+        while self.heap and self.heap[0][0] <= t:
+            value = heapq.heappop(self.heap)
+            cur_time = value[0]
+            cur_id = value[1]
+            period = value[2]
+            callback = value[3]
+            if cur_id not in self.active_ids:
+                continue
+
+            self.clock = cur_time
+            if callback(cur_time):
+                heapq.heappush(self.heap, (cur_time + period, cur_id, period, callback))
+            else:
+                if cur_id in self.active_ids:
+                    self.active_ids.remove(cur_id)
+        self.clock = t
 
     def cancel(self, event_id: int) -> bool:
-        """Part 2. Stop future runs. True if the event was still active, else False."""
-        raise NotImplementedError
-
-
-if __name__ == "__main__":
-    # Quick checks of your own, the way you would in the interview editor. Then run: python3 test.py
-    pass
+        if event_id in self.active_ids:
+            self.active_ids.remove(event_id)
+            return True
+        # not there
+        return False
