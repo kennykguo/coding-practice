@@ -14,6 +14,7 @@ Each environment is self-contained, with its own README, problems and checker.
 
 | Folder | What it is |
 |--------|------------|
+| [mock-interview](mock-interview/README.md) | Interviewer prompt for running a mock interview round with an AI assistant |
 | [cheatsheet](cheatsheet/) | Python and algorithms reference (`python-review.pdf`) with retention drills |
 | `Data Structures & Algorithms/` | Problem submissions, synced automatically |
 | `extras/`, `test_folder/` | Small algorithm snippets in Python and C++ |
