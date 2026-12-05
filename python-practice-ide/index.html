@@ -45,13 +45,15 @@ select.btn{padding-right:8px}
     <button id="tStart" aria-label="Start or pause timer">▶</button>
     <button id="tReset" aria-label="Reset timer">↺</button>
   </div>
+  <span class="sync" id="sync" title="Your code, problem and last output sync here so Claude can read them">Claude sync: off</span>
   <button class="btn" id="reset">Reset code</button>
   <button class="btn" id="stop" disabled>Stop</button>
   <button class="btn run" id="run" disabled>Run ⌘↵</button>
 </header>
 
 <style>
-.main{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px;padding:12px max(2vw,12px);height:calc(100vh - 66px);min-height:520px}
+.main{height:max(560px,calc(100vh - 80px));display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px;padding:12px max(2vw,12px);min-height:520px}
+.side>.pane,.tp,.main>.pane{min-height:0}
 .pane{background:var(--panel);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;overflow:hidden}
 .pane h2{font-size:13px;font-weight:500;color:var(--mute);margin:0;padding:8px 12px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px}
 .pane h2 button{border:0;background:none;color:var(--mute);cursor:pointer;font-size:13px;min-height:28px}
@@ -65,11 +67,24 @@ select.btn{padding-right:8px}
 .cm-string{color:light-dark(#0a7a3e,#7ed6a0)}.cm-number{color:light-dark(#b34700,#ffab70)}
 .cm-comment{color:var(--mute);font-style:italic}.cm-builtin{color:light-dark(#0b6b8a,#6fd3f0)}
 .cm-variable-2{color:light-dark(#8a4b00,#e8c07a)}.cm-operator{color:var(--ink)}
-.side{display:grid;grid-template-rows:auto minmax(0,1fr);gap:12px}
-textarea#stdin{border:0;resize:vertical;min-height:70px;height:80px;padding:10px 12px;font:14px/1.5 "Geist Mono",monospace;background:var(--panel)}
+.side{display:grid;grid-template-rows:minmax(0,1.25fr) minmax(0,1fr);gap:12px}
+.tabs{display:flex;gap:2px;padding:0 6px!important}
+.tabs [role=tab]{border:0;background:none;padding:8px 10px;min-height:36px;color:var(--mute);cursor:pointer;border-bottom:2px solid transparent;font-size:13px}
+.tabs [role=tab][aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc)}
+.tabs .hint{margin-left:auto;font-size:12px;color:var(--mute);padding-right:6px;white-space:nowrap}
+.tp{flex:1;display:flex;flex-direction:column;overflow:auto}.tp[hidden]{display:none}
+#desc{padding:4px 16px 14px;font-size:15px;line-height:1.55}
+#desc h3{font-size:18px;margin:10px 0 6px}#desc p{margin:8px 0}
+#desc code,#desc pre{font-family:"Geist Mono",monospace;font-size:13.5px;background:light-dark(#f1f2f4,#26282c);border-radius:5px}
+#desc code{padding:1px 5px}#desc pre{padding:8px 10px;margin:6px 0;white-space:pre-wrap}
+#desc ul{padding-left:20px;margin:6px 0}
+#desc .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mute)}
+textarea#own{flex:1;border:0;resize:none;padding:12px 16px;font:15px/1.55 Geist,sans-serif;background:var(--panel)}
+textarea#stdin{flex:1;border:0;resize:none;min-height:70px;padding:10px 12px;font:14px/1.5 "Geist Mono",monospace;background:var(--panel)}
+.sync{font-size:12px;color:var(--mute);white-space:nowrap}.sync.on::before{content:"● ";color:var(--ok)}
 pre#out{flex:1;margin:0;padding:10px 12px;overflow:auto;font:14px/1.5 "Geist Mono",monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 #out .e{color:var(--err)}#out .ok{color:var(--ok)}#out .m{color:var(--mute)}
-@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr);height:auto}.CodeMirror{height:55vh}pre#out{min-height:240px}}
+@media(max-width:900px){.main{height:auto;grid-template-rows:none;grid-template-columns:minmax(0,1fr)}.side{grid-template-rows:auto auto}.tp{max-height:360px;min-height:160px}.CodeMirror{flex:none;height:420px}pre#out{min-height:240px}.pane h2>span:last-child:not(.hint){display:none}}
 </style>
 <main class="main">
   <section class="pane" aria-label="Editor">
@@ -78,8 +93,13 @@ pre#out{flex:1;margin:0;padding:10px 12px;overflow:auto;font:14px/1.5 "Geist Mon
   </section>
   <div class="side">
     <section class="pane">
-      <h2>stdin <span>each line feeds one input()</span></h2>
-      <textarea id="stdin" spellcheck="false" placeholder="optional input…"></textarea>
+      <h2 class="tabs" role="tablist">
+        <button role="tab" id="tab-p" aria-selected="true" aria-controls="tp-p">Problem</button>
+        <button role="tab" id="tab-i" aria-selected="false" aria-controls="tp-i">stdin</button>
+        <span class="hint" id="tabhint"></span>
+      </h2>
+      <div class="tp" id="tp-p" role="tabpanel"><div id="desc"></div><textarea id="own" hidden spellcheck="true" placeholder="paste or type the interviewer's problem here…"></textarea></div>
+      <div class="tp" id="tp-i" role="tabpanel" hidden><textarea id="stdin" spellcheck="false" placeholder="optional input… each line feeds one input()"></textarea></div>
     </section>
     <section class="pane">
       <h2><span>Output <span id="meta"></span></span><button id="clear">Clear</button></h2>
@@ -170,6 +190,50 @@ check("unsorted", merge([[4,5],[1,2]]), [[1,2],[4,5]])
 `},
  {n:"Read from stdin",c:`# put lines in the stdin box, e.g.\n# 3\n# 5 1 4\nn = int(input())\nxs = list(map(int, input().split()))\nprint(n, sorted(xs))\n`}
 ];
+// problem statements, index-aligned with P (0 = your own problem, typed in the box)
+const D=[null,
+`<h3>Two Sum</h3><span class="tag">easy · hash map</span>
+<p>Given an array of integers <code>nums</code> and an integer <code>target</code>, return the indices of the two numbers that add up to <code>target</code>.</p>
+<p>Each input has exactly one solution, and you may not use the same element twice. Return the indices in increasing order.</p>
+<pre>nums = [2,7,11,15], target = 9  →  [0,1]
+nums = [3,2,4],     target = 6  →  [1,2]
+nums = [3,3],       target = 6  →  [0,1]</pre>
+<ul><li>2 ≤ len(nums) ≤ 10⁴</li><li>−10⁹ ≤ nums[i], target ≤ 10⁹</li><li>Follow-up: better than O(n²)?</li></ul>`,
+`<h3>Valid Parentheses</h3><span class="tag">easy · stack</span>
+<p>Given a string <code>s</code> containing only <code>()[]{}</code>, decide whether it is valid.</p>
+<ul><li>Every open bracket is closed by the same type of bracket.</li><li>Open brackets are closed in the correct order.</li><li>Every close bracket has a matching open bracket.</li></ul>
+<pre>"()"      →  True
+"()[]{}"  →  True
+"(]"      →  False
+"{[()]}"  →  True</pre>
+<ul><li>1 ≤ len(s) ≤ 10⁴</li></ul>`,
+`<h3>LRU Cache</h3><span class="tag">medium · design</span>
+<p>Design a cache with a fixed <code>capacity</code> that evicts the <b>least recently used</b> key when full.</p>
+<ul><li><code>get(key)</code>: return the value if present, else <code>-1</code>. Counts as a use.</li>
+<li><code>put(key, value)</code>: insert or update. If the size exceeds capacity, evict the least recently used key. Counts as a use.</li></ul>
+<p>Both operations must run in <b>O(1)</b> average time.</p>
+<pre>c = LRUCache(2)
+put(1,1); put(2,2); get(1) → 1
+put(3,3)   # evicts 2
+get(2) → -1</pre>
+<ul><li>1 ≤ capacity ≤ 3000</li><li>Up to 2·10⁵ calls</li></ul>`,
+`<h3>Top K Frequent Elements</h3><span class="tag">medium · heap / bucket sort</span>
+<p>Given an integer array <code>nums</code> and an integer <code>k</code>, return the <code>k</code> most frequent elements, in any order.</p>
+<pre>nums = [1,1,1,2,2,3], k = 2  →  [1,2]
+nums = [1],           k = 1  →  [1]</pre>
+<ul><li>1 ≤ len(nums) ≤ 10⁵</li><li>The answer is guaranteed to be unique.</li><li>Follow-up: better than O(n log n)?</li></ul>`,
+`<h3>Merge Intervals</h3><span class="tag">medium · sorting</span>
+<p>Given a list of <code>[start, end]</code> intervals, merge all overlapping intervals and return the non-overlapping result, sorted by start.</p>
+<p>Intervals that touch (one ends where the next starts) count as overlapping.</p>
+<pre>[[1,3],[2,6],[8,10],[15,18]]  →  [[1,6],[8,10],[15,18]]
+[[1,4],[4,5]]                 →  [[1,5]]</pre>
+<ul><li>1 ≤ len(intervals) ≤ 10⁴</li><li>Input may be unsorted.</li></ul>`,
+`<h3>Reading stdin</h3><span class="tag">format practice</span>
+<p>Some interviews feed input through stdin instead of function arguments.</p>
+<p>Open the <b>stdin</b> tab, type one line per <code>input()</code> call, then Run.</p>
+<pre>3
+5 1 4</pre><p>Expected output: <code>3 [1, 4, 5]</code></p>`];
+
 const $=id=>document.getElementById(id);
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const sel=$("preset");
@@ -186,7 +250,8 @@ const ed=typeof CodeMirror=="undefined"?plain($("code")):CodeMirror.fromTextArea
  extraKeys:{Tab:cm=>cm.somethingSelected()?cm.indentSelection("add"):cm.replaceSelection("    "),"Shift-Tab":cm=>cm.indentSelection("subtract"),
  "Cmd-Enter":()=>run(),"Ctrl-Enter":()=>run(),"Cmd-/":"toggleComment","Ctrl-/":"toggleComment"}});
 const getCode=()=>ed.getValue();
-const load=i=>{ed.setValue(store.get("pp.code."+i)??P[i].c);ed.clearHistory();$("fname").textContent=P[i].n.toLowerCase().replace(/\W+/g,"_")+".py"};
+const showDesc=i=>{const own=i===0;$("own").hidden=!own;$("desc").hidden=own;if(own)$("own").value=store.get("pp.own")||"";else $("desc").innerHTML=D[i];$("tabhint").textContent=own?"type your own problem":""};
+const load=i=>{showDesc(i);ed.setValue(store.get("pp.code."+i)??P[i].c);ed.clearHistory();$("fname").textContent=P[i].n.toLowerCase().replace(/\W+/g,"_")+".py"};
 load(cur);
 ed.on("change",()=>store.set("pp.code."+cur,ed.getValue()));
 sel.onchange=()=>{cur=+sel.value;store.set("pp.cur",cur);load(cur);ed.focus()};
@@ -228,7 +293,7 @@ function onMsg(m){
   else if(m.t=="fatal"){if(mode=="worker")return fallback(m.s);st("failed to load");add("Could not load Python: "+m.s+"\n","e")}
   else if(m.t=="out")add(m.s);
   else if(m.t=="err")add(m.s,"e");
-  else if(m.t=="done"){busy=false;$("meta").textContent="· "+(m.fail?"error":"finished")+" in "+m.ms.toFixed(0)+" ms";add("\n");sync()}
+  else if(m.t=="done"){busy=false;$("meta").textContent="· "+(m.fail?"error":"finished")+" in "+m.ms.toFixed(0)+" ms";add("\n");sync();typeof queue=="function"&&queue()}
 }
 function boot(){
   ready=false;sync();st("starting Python…");
@@ -270,6 +335,27 @@ const draw=()=>{$("time").textContent=fmt(el);$("clock").classList.toggle("over"
 $("tStart").onclick=()=>{if(tick){clearInterval(tick);tick=null;$("tStart").textContent="▶"}
  else{tick=setInterval(()=>{el++;store.set("pp.t",el);draw()},1000);$("tStart").textContent="❚❚"}};
 $("tReset").onclick=()=>{el=0;store.set("pp.t",0);draw()};
+
+// ---- tabs ----
+const tabs=[["tab-p","tp-p"],["tab-i","tp-i"]];
+const pick=id=>tabs.forEach(([t,p])=>{const on=t===id;$(t).setAttribute("aria-selected",on);$(p).hidden=!on});
+tabs.forEach(([t])=>$(t).onclick=()=>pick(t));
+
+// ---- claude sync: latest code/problem/output written to the artifact db (doc live/current) ----
+let db=null,pend=false,dirty=false,qt=null;
+const plainDesc=()=>{if(cur===0)return $("own").value;const d=document.createElement("div");d.innerHTML=D[cur];return d.innerText||d.textContent};
+const snap=()=>({problem:P[cur].n,description:plainDesc(),code:ed.getValue(),stdin:$("stdin").value,
+  output:out.textContent.slice(-4000),runMeta:$("meta").textContent,timer:fmt(el),updatedAt:new Date().toISOString()});
+function queue(){dirty=true;clearTimeout(qt);qt=setTimeout(flush,1000)}
+async function flush(){if(!db||pend||!dirty)return;pend=true;dirty=false;
+  try{await db.doc("live/current").set(snap());const t=new Date();$("sync").textContent="Claude sync: "+t.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"});$("sync").className="sync on"}
+  catch(e){$("sync").textContent="Claude sync: failed";$("sync").className="sync";console.warn("sync",e)}
+  pend=false;if(dirty)queue()}
+ed.on("change",queue);$("stdin").addEventListener("input",queue);
+$("own").addEventListener("input",e=>{store.set("pp.own",e.target.value);queue()});
+sel.addEventListener("change",queue);
+(async()=>{try{db=window.claude&&window.claude.use?await window.claude.use("db"):null}catch(e){db=null}
+  if(db){$("sync").textContent="Claude sync: on";$("sync").className="sync on";queue()}else $("sync").textContent="Claude sync: unavailable"})();
 draw();ed.focus();
 }
 </script>
