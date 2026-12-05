@@ -1,0 +1,4 @@
+repo-drill/fsspec/
+repo-drill/.venv/
+__pycache__/
+.pytest_cache/
