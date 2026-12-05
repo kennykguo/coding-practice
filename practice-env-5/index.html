@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Python Practice IDE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="cm/codemirror.css">
+<style>
+/* VOICE: quiet, exact, a tool you work in for 45 minutes.
+   IDEA: a precision instrument — editor is the bench, output is the readout.
+   PICTURE: the editor itself, full width, with the console readout beside it.
+   COLOUR and TYPE: aluminium ground, black ink, one orange pointer; Geist + Geist Mono.
+   LAYOUT: thin toolbar, editor | console split, stacks under 900px. */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#fff,#1c1d20);--ink:light-dark(#0c0d0f,#ececee);--mute:light-dark(#5d6168,#9a9ea6);--line:light-dark(#d3d5d9,#2c2e33);--acc:#ff4f00;--ok:light-dark(#0a7a3e,#4ad08a);--err:light-dark(#c4121f,#ff6b72)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Geist,system-ui,sans-serif;overflow-x:clip}
+button,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px max(2vw,12px);border-bottom:1px solid var(--line)}
+.bar h1{font-size:17px;font-weight:600;margin:0 auto 0 0;white-space:nowrap}
+.bar h1 small{font-weight:400;color:var(--mute);margin-left:8px;font-size:13px}
+.btn{min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--mute)}
+.btn.run{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.btn:disabled{opacity:.45;cursor:default}
+select.btn{padding-right:8px}
+.clock{display:flex;align-items:center;gap:6px;font:500 15px "Geist Mono",monospace;padding:0 6px 0 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);min-height:40px}
+.clock.over{color:var(--acc)}
+.clock button{border:0;background:none;cursor:pointer;min-width:32px;min-height:36px;color:var(--mute)}
+.clock button:hover{color:var(--ink)}
+</style>
+<header class="bar">
+  <h1>Python practice<small id="status">loading Python…</small></h1>
+  <select class="btn" id="preset" aria-label="Problem"></select>
+  <div class="clock" id="clock" title="Interview timer (45 min target)">
+    <span id="time">00:00</span>
+    <button id="tStart" aria-label="Start or pause timer">▶</button>
+    <button id="tReset" aria-label="Reset timer">↺</button>
+  </div>
+  <button class="btn" id="reset">Reset code</button>
+  <button class="btn" id="stop" disabled>Stop</button>
+  <button class="btn run" id="run" disabled>Run ⌘↵</button>
+</header>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px;padding:12px max(2vw,12px);height:calc(100vh - 66px);min-height:520px}
+.pane{background:var(--panel);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;overflow:hidden}
+.pane h2{font-size:13px;font-weight:500;color:var(--mute);margin:0;padding:8px 12px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pane h2 button{border:0;background:none;color:var(--mute);cursor:pointer;font-size:13px;min-height:28px}
+.pane h2 button:hover{color:var(--ink)}
+.CodeMirror{flex:1;height:auto;font:14.5px/1.55 "Geist Mono",monospace;background:var(--panel);color:var(--ink)}
+.CodeMirror-gutters{background:var(--panel);border-right:1px solid var(--line)}
+.CodeMirror-linenumber{color:var(--mute)}
+.CodeMirror-cursor{border-left:2px solid var(--acc)}
+.CodeMirror-selected,.CodeMirror-focused .CodeMirror-selected{background:light-dark(#ffe1d1,#3a2a20)!important}
+.cm-keyword{color:light-dark(#a1268a,#e58bd9)}.cm-def{color:light-dark(#1b55c4,#7fb0ff)}
+.cm-string{color:light-dark(#0a7a3e,#7ed6a0)}.cm-number{color:light-dark(#b34700,#ffab70)}
+.cm-comment{color:var(--mute);font-style:italic}.cm-builtin{color:light-dark(#0b6b8a,#6fd3f0)}
+.cm-variable-2{color:light-dark(#8a4b00,#e8c07a)}.cm-operator{color:var(--ink)}
+.side{display:grid;grid-template-rows:auto minmax(0,1fr);gap:12px}
+textarea#stdin{border:0;resize:vertical;min-height:70px;height:80px;padding:10px 12px;font:14px/1.5 "Geist Mono",monospace;background:var(--panel)}
+pre#out{flex:1;margin:0;padding:10px 12px;overflow:auto;font:14px/1.5 "Geist Mono",monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+#out .e{color:var(--err)}#out .ok{color:var(--ok)}#out .m{color:var(--mute)}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr);height:auto}.CodeMirror{height:55vh}pre#out{min-height:240px}}
+</style>
+<main class="main">
+  <section class="pane" aria-label="Editor">
+    <h2><span id="fname">solution.py</span><span>tab = 4 spaces · drafts saved in this browser</span></h2>
+    <textarea id="code"></textarea>
+  </section>
+  <div class="side">
+    <section class="pane">
+      <h2>stdin <span>each line feeds one input()</span></h2>
+      <textarea id="stdin" spellcheck="false" placeholder="optional input…"></textarea>
+    </section>
+    <section class="pane">
+      <h2><span>Output <span id="meta"></span></span><button id="clear">Clear</button></h2>
+      <pre id="out"><span class="m">Python is loading in your browser (about 12 MB the first time)…</span></pre>
+    </section>
+  </div>
+</main>
+
+<script src="cm/codemirror.js"></script>
+<script src="cm/python.js"></script>
+<script src="cm/matchbrackets.js"></script>
+<script src="cm/closebrackets.js"></script>
+<script src="cm/comment.js"></script>
+<script>
+window.addEventListener("error",e=>{const s=document.getElementById("status");if(s)s.textContent="error: "+e.message});
+{
+// tiny test harness prepended to every preset
+const H=`def check(name, got, want):
+    ok = got == want
+    print(("PASS " if ok else "FAIL ") + name + ("" if ok else f"  got={got!r} want={want!r}"))
+`;
+const P=[
+ {n:"Blank scratchpad",c:`# write anything and press Run (Cmd/Ctrl+Enter)\nprint("hello")\n`},
+ {n:"Two Sum",c:H+`
+from typing import List
+
+def two_sum(nums: List[int], target: int) -> List[int]:
+    # return indices i < j with nums[i] + nums[j] == target
+    pass
+
+check("basic", two_sum([2, 7, 11, 15], 9), [0, 1])
+check("middle", two_sum([3, 2, 4], 6), [1, 2])
+check("dupes", two_sum([3, 3], 6), [0, 1])
+`},
+ {n:"Valid Parentheses",c:H+`
+def is_valid(s: str) -> bool:
+    # brackets ()[]{} must close in the right order
+    pass
+
+check("simple", is_valid("()"), True)
+check("mixed", is_valid("()[]{}"), True)
+check("wrong order", is_valid("(]"), False)
+check("nested", is_valid("{[()]}"), True)
+check("unclosed", is_valid("(("), False)
+`},
+ {n:"LRU Cache",c:H+`
+class LRUCache:
+    def __init__(self, capacity: int):
+        pass
+
+    def get(self, key: int) -> int:
+        # return value or -1; marks key as most recently used
+        pass
+
+    def put(self, key: int, value: int) -> None:
+        # insert/update; evict least recently used when over capacity
+        pass
+
+c = LRUCache(2)
+c.put(1, 1); c.put(2, 2)
+check("get 1", c.get(1), 1)
+c.put(3, 3)                 # evicts key 2
+check("2 evicted", c.get(2), -1)
+c.put(4, 4)                 # evicts key 1
+check("1 evicted", c.get(1), -1)
+check("get 3", c.get(3), 3)
+check("get 4", c.get(4), 4)
+`},
+ {n:"Top K Frequent",c:H+`
+from typing import List
+
+def top_k_frequent(nums: List[int], k: int) -> List[int]:
+    # return the k most frequent values (any order)
+    pass
+
+check("basic", sorted(top_k_frequent([1,1,1,2,2,3], 2)), [1, 2])
+check("single", top_k_frequent([1], 1), [1])
+`},
+ {n:"Merge Intervals",c:H+`
+from typing import List
+
+def merge(intervals: List[List[int]]) -> List[List[int]]:
+    pass
+
+check("overlap", merge([[1,3],[2,6],[8,10],[15,18]]), [[1,6],[8,10],[15,18]])
+check("touching", merge([[1,4],[4,5]]), [[1,5]])
+check("unsorted", merge([[4,5],[1,2]]), [[1,2],[4,5]])
+`},
+ {n:"Read from stdin",c:`# put lines in the stdin box, e.g.\n# 3\n# 5 1 4\nn = int(input())\nxs = list(map(int, input().split()))\nprint(n, sorted(xs))\n`}
+];
+const $=id=>document.getElementById(id);
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const sel=$("preset");
+sel.innerHTML=P.map((p,i)=>`<option value="${i}">${p.n}</option>`).join("");
+let cur=+(store.get("pp.cur")||0);if(!(cur>=0&&cur<P.length))cur=0;sel.value=cur;
+
+// plain-textarea stand-in if codemirror failed to load
+const plain=ta=>{ta.style.cssText="flex:1;border:0;resize:none;padding:10px 12px;font:14.5px/1.55 'Geist Mono',monospace;background:var(--panel);tab-size:4";
+  const hs=[];ta.addEventListener("input",()=>hs.forEach(f=>f()));
+  ta.addEventListener("keydown",e=>{if(e.key=="Tab"){e.preventDefault();document.execCommand("insertText",false,"    ")}
+    if(e.key=="Enter"&&(e.metaKey||e.ctrlKey)){e.preventDefault();run()}});
+  return{setValue:v=>{ta.value=v;hs.forEach(f=>f())},getValue:()=>ta.value,clearHistory(){},focus:()=>ta.focus(),on:(_,f)=>hs.push(f)}};
+const ed=typeof CodeMirror=="undefined"?plain($("code")):CodeMirror.fromTextArea($("code"),{mode:"python",lineNumbers:true,indentUnit:4,tabSize:4,matchBrackets:true,autoCloseBrackets:true,
+ extraKeys:{Tab:cm=>cm.somethingSelected()?cm.indentSelection("add"):cm.replaceSelection("    "),"Shift-Tab":cm=>cm.indentSelection("subtract"),
+ "Cmd-Enter":()=>run(),"Ctrl-Enter":()=>run(),"Cmd-/":"toggleComment","Ctrl-/":"toggleComment"}});
+const getCode=()=>ed.getValue();
+const load=i=>{ed.setValue(store.get("pp.code."+i)??P[i].c);ed.clearHistory();$("fname").textContent=P[i].n.toLowerCase().replace(/\W+/g,"_")+".py"};
+load(cur);
+ed.on("change",()=>store.set("pp.code."+cur,ed.getValue()));
+sel.onchange=()=>{cur=+sel.value;store.set("pp.cur",cur);load(cur);ed.focus()};
+$("reset").onclick=()=>{ed.setValue(P[cur].c);ed.focus()};
+$("stdin").value=store.get("pp.stdin")||"";
+$("stdin").oninput=e=>store.set("pp.stdin",e.target.value);
+
+// ---- output ----
+const out=$("out");
+const esc=s=>s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const add=(s,cls)=>{const el=document.createElement("span");
+ if(!cls&&/^(PASS|FAIL) /.test(s))cls=s[0]=="P"?"ok":"e";
+ if(cls)el.className=cls;el.textContent=s;out.appendChild(el);out.scrollTop=out.scrollHeight};
+$("clear").onclick=()=>{out.textContent="";$("meta").textContent=""};
+
+// ---- pyodide in a worker so Stop can kill infinite loops ----
+const WSRC=`importScripts(self.IDX+"pyodide.js");
+let py;
+(async()=>{py=await loadPyodide();postMessage({t:"ready",v:py.version})})().catch(e=>postMessage({t:"fatal",s:String(e)}));
+onmessage=async e=>{
+  const lines=e.data.stdin.split("\\n");if(lines.length&&lines[lines.length-1]==="")lines.pop();
+  py.setStdin({stdin:()=>lines.length?lines.shift():undefined});
+  py.setStdout({batched:s=>postMessage({t:"out",s:s+"\\n"})});
+  py.setStderr({batched:s=>postMessage({t:"err",s:s+"\\n"})});
+  const ns=py.globals.get("dict")();
+  const t0=performance.now();
+  try{await py.loadPackagesFromImports(e.data.code);await py.runPythonAsync(e.data.code,{globals:ns});postMessage({t:"done",ms:performance.now()-t0})}
+  catch(err){postMessage({t:"err",s:String(err.message||err).replace(/^[\\s\\S]*?File "<exec>"/,'File "solution.py"')});postMessage({t:"done",ms:performance.now()-t0,fail:1})}
+  finally{ns.destroy()}
+};`;
+const IDX=new URL("py/",location.href).href;
+const url=URL.createObjectURL(new Blob([`self.IDX=${JSON.stringify(IDX)};`+WSRC.replace("loadPyodide()","loadPyodide({indexURL:self.IDX,stdLibURL:self.IDX+\"python_stdlib.wasm\"})")],{type:"text/javascript"}));
+let w=null,ready=false,busy=false,mode="worker",py=null,guard=null;
+const st=(s)=>$("status").textContent=s;
+const sync=()=>{$("run").disabled=!ready||busy;$("stop").disabled=!busy||mode!="worker"};
+// one handler for messages from either engine
+function onMsg(m){
+  if(m.t=="ready"){clearTimeout(guard);ready=true;st("Python 3.12 · ready"+(mode=="main"?" (no Stop button in this mode)":""));if(out.textContent.startsWith("Python is loading"))out.textContent="";sync()}
+  else if(m.t=="fatal"){if(mode=="worker")return fallback(m.s);st("failed to load");add("Could not load Python: "+m.s+"\n","e")}
+  else if(m.t=="out")add(m.s);
+  else if(m.t=="err")add(m.s,"e");
+  else if(m.t=="done"){busy=false;$("meta").textContent="· "+(m.fail?"error":"finished")+" in "+m.ms.toFixed(0)+" ms";add("\n");sync()}
+}
+function boot(){
+  ready=false;sync();st("starting Python…");
+  try{w=new Worker(url)}catch(e){return fallback(String(e))}
+  w.onmessage=e=>onMsg(e.data);
+  w.onerror=e=>{e.preventDefault&&e.preventDefault();fallback(e.message||"worker error")};
+  guard=setTimeout(()=>{if(!ready)fallback("worker timed out")},20000);
+}
+// fallback: run pyodide on the page itself (works when workers are blocked)
+function fallback(why){
+  if(mode=="main")return;mode="main";clearTimeout(guard);try{w&&w.terminate()}catch(e){}w=null;
+  st("loading Python (direct mode)…");console.warn("worker failed:",why);
+  const s=document.createElement("script");s.src=IDX+"pyodide.js";
+  s.onerror=()=>onMsg({t:"fatal",s:"could not load py/pyodide.js"});
+  s.onload=async()=>{try{py=await loadPyodide({indexURL:IDX,stdLibURL:IDX+"python_stdlib.wasm"});onMsg({t:"ready",v:py.version})}catch(e){onMsg({t:"fatal",s:String(e)})}};
+  document.head.appendChild(s);
+}
+async function runMain(code,stdin){
+  const lines=stdin.split("\n");if(lines.length&&lines[lines.length-1]==="")lines.pop();
+  py.setStdin({stdin:()=>lines.length?lines.shift():undefined});
+  py.setStdout({batched:s=>onMsg({t:"out",s:s+"\n"})});
+  py.setStderr({batched:s=>onMsg({t:"err",s:s+"\n"})});
+  const ns=py.globals.get("dict")();const t0=performance.now();
+  try{await py.loadPackagesFromImports(code);await py.runPythonAsync(code,{globals:ns});onMsg({t:"done",ms:performance.now()-t0})}
+  catch(err){onMsg({t:"err",s:String(err.message||err).replace(/^[\s\S]*?File "<exec>"/,'File "solution.py"')});onMsg({t:"done",ms:performance.now()-t0,fail:1})}
+  finally{ns.destroy()}
+}
+function run(){if(!ready||busy)return;busy=true;sync();out.textContent="";$("meta").textContent="· running…";
+  const code=getCode(),stdin=$("stdin").value;
+  if(mode=="worker")w.postMessage({code,stdin});else setTimeout(()=>runMain(code,stdin),20)}
+$("run").onclick=run;
+$("stop").onclick=()=>{if(mode!="worker")return;w.terminate();busy=false;add("\n[stopped]\n","m");$("meta").textContent="· stopped";st("restarting Python…");boot()};
+boot();
+
+// ---- interview timer ----
+const TARGET=45*60;let el=+(store.get("pp.t")||0),tick=null;
+const fmt=s=>String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
+const draw=()=>{$("time").textContent=fmt(el);$("clock").classList.toggle("over",el>=TARGET)};
+$("tStart").onclick=()=>{if(tick){clearInterval(tick);tick=null;$("tStart").textContent="▶"}
+ else{tick=setInterval(()=>{el++;store.set("pp.t",el);draw()},1000);$("tStart").textContent="❚❚"}};
+$("tReset").onclick=()=>{el=0;store.set("pp.t",0);draw()};
+draw();ed.focus();
+}
+</script>
+</body>
+</html>
