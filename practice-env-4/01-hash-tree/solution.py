@@ -1,4 +1,4 @@
-"""01 - Hash tree: build, look up, diff. See README.md."""
+import hashlib, os, tempfile
 from dataclasses import dataclass, field
 
 
@@ -10,16 +10,117 @@ class Node:
     children: dict = field(default_factory=dict)   # name -> Node (directories only)
 
 
+def is_file(filepath):
+    if os.path.isfile(filepath):
+        return True
+    return False
+
+
+
+# PATH IS A STRING.
 def build(path) -> Node:
-    """Part 1. The tree for the directory at `path`, with a digest on every node."""
-    raise NotImplementedError
+    """part 1. the tree for the directory at `path`, with a digest on every node."""
+    # step by step to do this
+    # each node is a directory or file
+    # hashlib.sha256(file)
+    # each hash is defined by it's files or subdirectory folders
+
+
+    current = Node(name="", is_dir = None, digest = "", children = {}) # create a new node
+
+    # check if path is a file or directory
+    if is_file(path) == True:
+        with open(path, "rb") as f:
+            file_digest = hashlib.sha256(f.read()).hexdigest()
+        current.digest = file_digest
+        current.name = os.path.basename(path)
+        current.is_dir = False
+        return current
+
+    # directory
+    current.is_dir = True
+
+    # populate children
+    for child_path in os.scandir(path):
+        child_path_text = child_path.path
+        new_node = build(child_path_text)
+        current.children[child_path.name] = new_node
+
+    # hash the result of the children, and the current path
+    h = hashlib.sha256()
+
+    # collect the full hash of children's digests
+    to_hash = []
+    for k, v in sorted(current.children.items()):
+        to_hash.append((v.is_dir, k, v.digest))
+
+    to_hash = str(to_hash) # string of children's hashes
+    h.update(to_hash.encode('utf-8'))
+    new_digest = h.hexdigest()
+
+    # populate digest and name
+    current.digest = new_digest
+    current.name = os.path.basename(path)
+    return current
+
+
+
+
 
 
 def get_hash(tree: Node, path: str):
-    """Part 2. The digest stored at `path` inside `tree`, or None."""
+    """part 2. the digest stored at `path` inside `tree`, or None."""
     raise NotImplementedError
 
 
 def diff(old: Node, new: Node) -> list:
-    """Part 3. Sorted (path, kind) pairs; kind is "added", "removed" or "modified"."""
+    """part 3. sorted (path, kind) pairs; kind is \"added\", \"removed\" or \"modified\"."""
     raise NotImplementedError
+
+
+# ---- your tests: plain test_* functions, plain assert ----
+
+
+# if __name__ == "__main__":
+#     for name, fn in list(globals().items()):
+#         if name.startswith("test_") and callable(fn):
+#             fn()
+#             print("ok  ", name)
+
+def print_directory(filepath):
+    if os.path.isfile(filepath):
+        print("file", filepath)
+    else:
+        print("dir", filepath)
+        for new_path in os.scandir(filepath): # dir entry
+            new_path = new_path.path
+            print_directory(new_path)
+
+
+with tempfile.TemporaryDirectory() as tmp_dir:
+
+    # 1. Create nested directories
+    sub_dir = os.path.join(tmp_dir, "subdir_a", "subdir_b") # string
+    print(type(sub_dir))
+    os.makedirs(sub_dir, exist_ok=True)
+
+    # 2. Create files inside the root and nested directories
+    root_file = os.path.join(tmp_dir, "root_test.txt")
+    nested_file = os.path.join(sub_dir, "nested_test.txt")
+
+    with open(root_file, "w") as f:
+        f.write("root content")
+
+    with open(nested_file, "w") as f:
+        f.write("nested content")
+
+    # 3. Verify your test structure
+    assert os.path.exists(root_file)
+    assert os.path.exists(nested_file)
+
+    print(f"Created temp tree at: {tmp_dir}")
+    print_directory(str(tmp_dir))
+
+    print('--')
+    x = build(tmp_dir)
+    print(x)
