@@ -67,10 +67,33 @@ def build(path) -> Node:
 
 
 
+# eg. tree is at root
+# path -> docs/b.txt
+# path -> docs
+# path -> b.txt
+
+
+# subdir_a/subdir_b/nested_test.txt
 
 def get_hash(tree: Node, path: str):
+
     """part 2. the digest stored at `path` inside `tree`, or None."""
-    raise NotImplementedError
+    # path is a root path so then get it's base path
+    # how do we know that we need to end?
+    #
+    parts = path.split("/")
+
+    print(parts)
+
+    if path == "":
+        return tree.digest
+
+    next_folder = parts[0]
+    if next_folder in tree.children:
+        new_path = ("/").join(parts[1:])
+        return get_hash(tree.children[next_folder], new_path)
+    else:
+        return None
 
 
 def diff(old: Node, new: Node) -> list:
@@ -124,3 +147,9 @@ with tempfile.TemporaryDirectory() as tmp_dir:
     print('--')
     x = build(tmp_dir)
     print(x)
+
+    print ('---')
+    print(get_hash(x, "subdir_a/subdir_b/nested_test.txt"))
+    print(get_hash(x, "subdir_a/subdir_b"))
+    print(get_hash(x, "subdir_a"))
+    print(get_hash(x, "hi"))
