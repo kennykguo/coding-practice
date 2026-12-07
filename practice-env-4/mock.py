@@ -80,7 +80,7 @@ def main():
 
     print(f"\nRep: {folder}   ({a.minutes:g} min)")
     print(f"  spec:   {os.path.join(check.ROOT, folder, 'README.md')}  (stop before 'Decisions')")
-    print(f"  code:   {os.path.join(check.ROOT, folder, 'solution.py')}")
+    print(f"  code:   {check.solution_path(folder)}")
     print(f"  tests:  {os.path.join(check.ROOT, folder, 'test_solution.py')}")
     print("  Autocomplete and AI off. Talk aloud. Run Part 1 before you start Part 2.\n")
     threading.Thread(target=alerts, daemon=True).start()

@@ -39,6 +39,13 @@ def resolve(arg):
     return hits[0]
 
 
+def solution_path(folder):
+    """solution.py, or solution/__init__.py when the solution is a package."""
+    single = os.path.join(ROOT, folder, "solution.py")
+    package = os.path.join(ROOT, folder, "solution", "__init__.py")
+    return package if os.path.exists(package) and not os.path.exists(single) else single
+
+
 def load(path, name):
     spec = importlib.util.spec_from_file_location(name, path)
     mod = importlib.util.module_from_spec(spec)
@@ -57,11 +64,11 @@ def _alarm(signum, frame):
 def run_hidden(folder, reveal):
     """-> {part: (passed, total)}; prints the failing checks."""
     import checks
-    path = os.path.join(ROOT, folder, "solution.py")
+    path = solution_path(folder)
     try:
         mod = load(path, f"solution_{folder[:2]}")
     except Exception:
-        print("  solution.py does not import:\n" + traceback.format_exc(limit=-1))
+        print("  your solution does not import:\n" + traceback.format_exc(limit=-1))
         return {}
     score, started = {}, False
     signal.signal(signal.SIGALRM, _alarm)
@@ -113,7 +120,7 @@ def run_test_grading(folder, reveal):
     if count == 0:
         print("  Your tests: none yet. Writing them is part of the exercise.")
         return None
-    with open(os.path.join(ROOT, folder, "solution.py")) as f:
+    with open(solution_path(folder)) as f:
         mine = f.read()
     ref_mod = load(os.path.join(REF, f"ref_{folder[:2]}.py"), f"ref_{folder[:2]}")
     with open(ref_mod.__file__) as f:
