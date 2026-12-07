@@ -1,0 +1,56 @@
+{
+  "checked": "2026-10-27",
+  "scope": "Local test-harness sanity checks. Delivered starters are unsolved; these are not student solution passes or HDLBits grader results.",
+  "cases": [
+    {
+      "id": "01",
+      "starter_compiles": true,
+      "temporary_reference_passes": true,
+      "representative_bug_rejected": true
+    },
+    {
+      "id": "02",
+      "starter_compiles": true,
+      "temporary_reference_passes": true,
+      "representative_bug_rejected": true
+    },
+    {
+      "id": "03",
+      "starter_compiles": true,
+      "temporary_reference_passes": true,
+      "representative_bug_rejected": true
+    },
+    {
+      "id": "04",
+      "starter_compiles": true,
+      "temporary_reference_passes": true,
+      "representative_bug_rejected": true
+    },
+    {
+      "id": "05",
+      "starter_compiles": true,
+      "temporary_reference_passes": true,
+      "representative_bug_rejected": true
+    },
+    {
+      "id": "06",
+      "starter_compiles": true,
+      "temporary_reference_passes": true,
+      "representative_bug_rejected": true
+    },
+    {
+      "id": "07",
+      "starter_compiles": true,
+      "temporary_reference_passes": true,
+      "representative_bug_rejected": true
+    },
+    {
+      "id": "08",
+      "starter_compiles": true,
+      "temporary_reference_passes": true,
+      "representative_bug_rejected": true
+    }
+  ],
+  "untouched_starter_fails_behavior": true,
+  "extra_serial_completion_delay_rejected": true
+}

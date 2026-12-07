@@ -4,7 +4,7 @@ import json
 import subprocess
 
 ROOT = Path(__file__).resolve().parent
-TOPS = ("counter", "rv_register", "sync_fifo", "sync_ram", "mac", "weight_bank", "stream_sum")
+TOPS = ("counter", "rv_register", "sync_fifo", "sync_ram", "mac", "weight_bank", "stream_sum", "lane_adders")
 
 def main():
     reports = []

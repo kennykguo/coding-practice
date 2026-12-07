@@ -1,0 +1,66 @@
+{
+  "checked": "2026-10-28",
+  "scope": "Harness sanity checks, not student solution passes or interview predictions. Delivered starters remain unsolved.",
+  "starter_syntax_configurations": 16,
+  "design_behavior_configurations": 8,
+  "cases": [
+    {
+      "id": "09",
+      "configurations": [
+        {}
+      ],
+      "temporary_reference_passes": true,
+      "representative_bug_rejected": true,
+      "empty_starter_rejected": true
+    },
+    {
+      "id": "10",
+      "configurations": [
+        {
+          "DEPTH": 1
+        },
+        {
+          "DEPTH": 3
+        },
+        {
+          "DEPTH": 8
+        }
+      ],
+      "temporary_reference_passes": true,
+      "representative_bug_rejected": true,
+      "empty_starter_rejected": true
+    },
+    {
+      "id": "11",
+      "configurations": [
+        {}
+      ],
+      "temporary_reference_passes": true,
+      "representative_bug_rejected": true,
+      "empty_starter_rejected": true
+    },
+    {
+      "id": "12",
+      "configurations": [
+        {}
+      ],
+      "temporary_reference_passes": true,
+      "representative_bug_rejected": true,
+      "empty_starter_rejected": true
+    },
+    {
+      "id": "13",
+      "configurations": [
+        {
+          "W": 4
+        },
+        {
+          "W": 8
+        }
+      ],
+      "temporary_reference_passes": true,
+      "representative_bug_rejected": true,
+      "empty_starter_rejected": true
+    }
+  ]
+}

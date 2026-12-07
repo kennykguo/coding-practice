@@ -20,7 +20,7 @@ commentstyle=\color{black!55},showstringspaces=false,columns=fullflexible,
 keepspaces=true,breaklines=true,upquote=true,tabsize=4,frame=single,
 rulecolor=\color{black!12},backgroundcolor=\color{codebg},aboveskip=5pt,belowskip=5pt}
 \lstdefinestyle{sv}{style=base,language=Verilog,
-morekeywords={logic,always_comb,always_ff,typedef,enum,localparam,int,signed,genvar}}
+morekeywords={logic,always_comb,always_ff,localparam,integer,signed}}
 \lstdefinestyle{py}{style=base,language=Python,morekeywords={async,await}}
 \lstnewenvironment{svcode}{\lstset{style=sv}}{}
 \lstnewenvironment{pycode}{\lstset{style=py}}{}
@@ -42,6 +42,7 @@ Then review the reusable blocks, memory interfaces, and design tradeoffs.
 The tiny-tpu project supplies concrete connections; the examples teach general design rules.
 The final sections give a small cocotb workflow and practice tasks for a 90-minute exercise.
 
+The code uses explicit widths, ordinary arrays, named states, and full \cd{if}/\cd{case} branches, following the readable style in tiny-tpu and veri-nn.
 For each topic, recover the purpose before the syntax. Explain why the update works, write the block, then change one assumption.
 Runnable examples are in \cd{examples/}; their tests check cycle behavior and boundary cases.
 \tableofcontents
@@ -84,110 +85,132 @@ Simulation also permits software-like testbench features such as delays and file
 If you cannot say which bits must survive to the next cycle, sketch the datapath before adding an FSM.}
 
 \section{The SystemVerilog syntax you need}\label{sec:syntax}
-\subsection{Modules, ports, signals, and connections}
+\subsection{Use a small, familiar RTL vocabulary}
+Declarations, \cd{assign}, \cd{if}, \cd{case}, ordinary loops, and clocked blocks are enough for the practice set.
+Use explicit intermediate signals when they make a width or calculation easier to see.
+The examples use small, stated sizes so that you can focus on the circuit and its cycle behavior.
+
 A module is a hardware boundary. Ports connect it to other hardware.
-Declare vector widths explicitly and use named connections so that port order cannot silently change the wiring.
+Use named connections so that port order cannot silently change the wiring.
 \par\noindent\begin{minipage}{\linewidth}
 \begin{svcode}
-logic [7:0] a, b;
-logic [8:0] sum;
-assign sum = {1'b0, a} + {1'b0, b};
-
 counter #(.LIMIT(10)) u_counter (
-    .clk(clk), .rst(rst), .en(en), .count(count), .tick(tick)
+    .clk(clk),
+    .rst(rst),
+    .en(en),
+    .count(count),
+    .tick(tick)
 );
 \end{svcode}
 \end{minipage}\par
-\cd{logic} is a four-state variable type, not an instruction to build a flip-flop.
-Its assignment context determines whether it represents combinational logic or registered state.
-\cd{wire} is a net type used for connections and continuous drivers. Legacy \cd{reg} denotes a procedural variable; it does not necessarily mean a hardware register either.
-For ordinary internal signals, give each signal one owner. Do not assign one register from two procedural blocks.
+\cd{logic} is a four-state variable type. It does not automatically create a flip-flop.
+Its assignment context determines whether it describes combinational logic or stored state.
+In older Verilog, \cd{wire} is used for connections and continuous drivers; \cd{reg} is used for procedural assignments.
+A \cd{reg} can still describe combinational logic. Give each ordinary internal signal one owner.
 
 \begin{longtable}{@{}L{5.6cm}L{10.4cm}@{}}
 \toprule Syntax & Meaning and example \\ \midrule\endhead
-\cd{logic [7:0] data} & One 8-bit packed vector. \cd{data[0]} is its least significant bit.\\
-\cd{logic signed [7:0] delta} & Signed two's-complement value: range \(-128\) through 127. Packed vectors are unsigned unless declared signed.\\
-\cd{logic [7:0] mem [0:15]} & An unpacked array of sixteen 8-bit words. \cd{mem[3][0]} selects one word's low bit.\\
-\cd{logic [1:0][7:0] lanes} & One packed object containing two 8-bit lanes; it can also be treated as a 16-bit vector.\\
-\cd{parameter int W = 8} & Configurable elaboration constant. \cd{localparam} is derived locally and cannot be overridden.\\
-\cd{typedef enum logic [1:0]} & Name a state type and its encodings; use named states instead of unexplained bit patterns.\\
-\cd{typedef struct packed} & Group named fields into one packed vector, useful for an instruction or a data/metadata bundle.\\
+\cd{logic [7:0] data} & One 8-bit vector. \cd{data[0]} selects its low bit; \cd{data[7:4]} selects four bits.\\
+\cd{logic signed [7:0] delta} & An 8-bit two's-complement value: \(-128\) through 127. An ordinary vector is unsigned by default.\\
+\cd{logic [7:0] mem [0:7]} & Eight bytes in an array. \cd{mem[address]} selects a word; \cd{mem[3][0]} selects word 3's low bit.\\
+\cd{parameter LIMIT = 10} & A configurable constant, fixed when the module is built.\\
+\cd{localparam IDLE = 2'd0} & A named constant defined inside the module. Use one for each FSM state.\\
 \bottomrule
 \end{longtable}
+\cd{always_comb} is the SystemVerilog form used here for combinational procedures; older code commonly uses \cd{always @(*)}.
+\cd{always_ff @(posedge clk)} is the clocked form used here; older code commonly uses \cd{always @(posedge clk)}.
+Keep blocking assignments for combinational calculations and nonblocking assignments for register updates in either spelling.
 
-\subsection{Literals, slicing, concatenation, and operators}
-Use sized constants to make bit patterns visible. For example, \cd{8'hFF} is eight one-bits; \cd{8'shFF} is the signed value \(-1\).
-An unsized decimal literal such as \cd{1} introduces integer sizing and signedness rules. Prefer explicit widths at RTL boundaries.
+\subsection{Constants, bit selection, and useful operators}
+\cd{8'd10} means decimal 10 stored in 8 bits. \cd{8'hA5} is an 8-bit hexadecimal pattern.
+\cd{16'b0} gives a 16-bit zero. The width before the apostrophe states how many bits the constant contains.
+A bit pattern's numeric interpretation also depends on whether its signal is signed.
 \par\noindent\begin{minipage}{\linewidth}
 \begin{svcode}
 logic [15:0] word;
-logic [7:0] byte_value;
-assign byte_value = word[15:8];      // constant part select
-// word[base +: 8] selects 8 bits starting at base and going up.
-// word[base -: 8] selects 8 bits starting at base and going down.
-// The base may vary; the selected width must be constant.
-assign word = {8'hA5, 8'h3C};        // concatenation: 16'hA53C
-// {4{2'b10}} is replication: 8'b10101010.
-// '0 fills the destination width with zeros; '1 fills it with ones.
+logic [7:0] upper_byte;
+assign word[15:8] = 8'hA5;
+assign word[7:0] = 8'h3C;
+assign upper_byte = word[15:8];
+// word is 16'hA53C; upper_byte is 8'hA5.
 \end{svcode}
 \end{minipage}\par
-This is a syntax fragment: the output slice follows the continuously driven word, which is a constant in this example.
-Concatenation joins bit fields; replication repeats a pattern.
+A fixed slice such as \cd{word[15:8]} has constant bounds.
+A single-bit selection such as \cd{word[bit_number]} may use a variable index.
+To select several bits with a variable starting position, write individual bit selections in a small loop.
+You can also store separate words in an array and select \cd{mem[address]} when that representation fits the interface.
 
 \begin{longtable}{@{}L{5.6cm}L{10.4cm}@{}}
 \toprule Operator & What to recall \\ \midrule\endhead
-\cd{+ - * /} & Arithmetic. Constant power-of-two operations can simplify; general division can be expensive hardware.\\
+\cd{+ - * /} & Arithmetic. Two 8-bit unsigned values can sum to 510, so preserving that sum needs 9 bits. General division can be expensive hardware.\\
 \cd{& | ^ ~} & Bitwise AND, OR, XOR, NOT. \cd{4'b1010 & 4'b1100} gives \cd{4'b1000}.\\
 \cd{&& || !} & Logical tests. \cd{4'b0010 && 4'b0100} is true even though their bitwise AND is zero.\\
-\cd{&data}, \cd{|data}, \cd{^data} & Reduce all bits to one bit: all-set, any-set, or parity.\\
-\cd{== !=}, \cd{< <= > >=} & Value comparisons. Signedness of the expression matters. In an expression, \cd{<=} means less-than-or-equal.\\
-\cd{=== !==} & Simulation case equality: X and Z are compared as symbols. Useful in tests, not a substitute for an RTL unknown-value policy.\\
-\cd{<< >> >>>} & Left shift, zero-fill right shift, and arithmetic right shift. \cd{>>>} sign-extends only when its left operand is signed.\\
-\cd{condition ? a : b} & A mux. Keep branch widths and signedness consistent.\\
+\cd{== !=}, \cd{< <= > >=} & Compare values. In an expression, \cd{<=} means less-than-or-equal; in a clocked assignment it schedules a register update.\\
+\cd{<< >> >>>} & Left shift, zero-fill right shift, and arithmetic right shift. \cd{>>>} fills with the sign bit only when its left operand is signed.\\
 \bottomrule
 \end{longtable}
+Use an ordinary \cd{if}/\cd{else} to choose between values when that is easier to read.
+To test whether any bit is set, \cd{data != 8'd0} is enough for an 8-bit signal.
 \cd{X} means unknown in four-state simulation; \cd{Z} means high impedance.
 An unknown comparison can produce X; an \cd{if} does not treat X as definitely true.
-Avoid \cd{casex} for normal control logic because it can hide real unknowns.
 
-\subsection{Widths and signedness are part of the arithmetic}
-The goal is to preserve the intended numeric range, not just to silence a warning.
-Two 8-bit unsigned inputs can sum to 510, so the full sum needs 9 bits.
-Widen operands explicitly when the intermediate result must be preserved.
+\subsection{Make widths and signedness visible in intermediate signals}
+The goal is to preserve the intended numeric range.
+Copy unsigned inputs into wider unsigned signals to add leading zeros before arithmetic.
+Copy signed inputs into wider signed signals to repeat the sign bit before arithmetic.
 \par\noindent\begin{minipage}{\linewidth}
 \begin{svcode}
 logic [7:0] a, b;
-logic [8:0] full_sum;
-assign full_sum = {1'b0, a} + {1'b0, b};
-// a=200, b=100: full_sum=300; truncating to 8 bits gives 44.
+logic [8:0] a_wide, b_wide, full_sum;
+assign a_wide = a;
+assign b_wide = b;
+assign full_sum = a_wide + b_wide;
+// a=200, b=100: full_sum=300; keeping only 8 bits gives 44.
 
 logic signed [7:0] x, y;
-logic signed [8:0] signed_sum;
-assign signed_sum = $signed({x[7], x}) + $signed({y[7], y});
+logic signed [8:0] x_wide, y_wide, signed_sum;
+assign x_wide = x;
+assign y_wide = y;
+assign signed_sum = x_wide + y_wide;
 // x=-100, y=-100: signed_sum=-200.
 \end{svcode}
 \end{minipage}\par
-SystemVerilog uses context-dependent expression widths; the destination can affect some arithmetic expressions.
-Do not assume that every operation has either unlimited width or always the operand width.
-Explicit extension makes the intended intermediate width visible.
-\cd{$signed(value)} changes interpretation, not the bit count or binary-point position.
-A part select and a concatenation are unsigned unless cast or assigned into a suitable signed context.
-For example, casting \cd{8'hFF} to signed gives \(-1\); zero-extending it to \cd{16'h00FF} gives 255.
+Both operands now have the intended width and interpretation before the addition.
+SystemVerilog expression widths can depend on the surrounding assignment, so do not assume unlimited intermediate precision.
+Assigning a signed source to a wider signed signal preserves its value; assigning the same bits to a narrower signal can lose high bits.
 
-\subsection{Loops build repeated work or repeated hardware}
-A combinational loop with a fixed bound describes repeated logic, not several clock cycles.
-A loop inside a clocked block still executes for one clock event.
-Use a counter and state when work must be spread across cycles.
+A slice is unsigned even when its parent signal is signed.
+If selected bits represent a signed number, first assign them into a signed signal of that same width, then widen or calculate with that signal.
+For example, an 8-bit signed signal holding \cd{8'hFF} means \(-1\); a 16-bit unsigned signal holding \cd{16'h00FF} means 255.
+Making the destination signed does not automatically make every operation on unsigned source expressions signed.
+
+\subsection{Repeated logic and width choices}
+Two independent additions can be written as two ordinary assignments.
+This example uses fixed slices and named intermediate signals; both adders exist at once.
 \svfile{examples/lane_adders.sv}
-The generate loop creates \cd{LANES} adders. \cd{genvar} is an elaboration index.
-For a small helper calculation, a synthesizable \cd{function automatic} can express combinational logic without copied code.
-A function does not insert a cycle or create a background software task.
+A fixed-bound loop can also describe repeated combinational work.
+For example, reverse eight bits by assigning each output bit:
+\par\noindent\begin{minipage}{\linewidth}
+\begin{svcode}
+integer i;
+always_comb begin
+    for (i = 0; i < 8; i = i + 1) begin
+        reversed_bits[i] = input_bits[7 - i];
+    end
+end
+\end{svcode}
+\end{minipage}\par
+Declare \cd{input_bits} and \cd{reversed_bits} as 8-bit signals.
+The loop describes eight connections, not eight clock cycles.
+A loop inside a clocked block also runs for one clock event. Use a counter and state to spread work across cycles.
 
-\textbf{Parameter edge cases.} An address for \cd{DEPTH} entries needs \cd{$clog2(DEPTH)} bits, but \cd{$clog2(1)} is zero.
-Guard it with a minimum width of one. A count from 0 through \cd{DEPTH} needs \cd{$clog2(DEPTH+1)} bits.
-These are different ranges.
-\transfer{Before choosing a cast or slice, state the source range, required intermediate range, and destination range.
-Before writing a loop, decide whether the goal is parallel hardware or one operation reused across cycles.}
+Choose widths by listing the values that must fit.
+Eight memory locations use addresses 0 through 7, which fit in 3 bits.
+An occupancy count for those locations must represent 0 through 8, which needs 4 bits.
+For a one-entry buffer, still use at least one bit when declaring an address signal.
+When a design grows, update its address, count, and arithmetic widths together.
+\transfer{State the source range, intermediate range, and destination range before writing arithmetic.
+Use extra signal declarations and full branches whenever they make that reasoning easier to read.}
 
 \section{Combinational logic and clocked state}\label{sec:state}
 \subsection{Combinational logic must decide every output}
@@ -196,7 +219,7 @@ An unassigned output must retain its previous value, which can infer a latch.
 \par\noindent\begin{minipage}{\linewidth}
 \begin{svcode}
 always_comb begin
-    result = '0;
+    result = 8'd0;
     valid = 1'b0;
     if (enable) begin
         result = a + b;
@@ -205,10 +228,11 @@ always_comb begin
 end
 \end{svcode}
 \end{minipage}\par
+Here \cd{result}, \cd{a}, and \cd{b} are 8-bit signals; the result keeps eight sum bits.
 The hardware is a mux and an adder. Assigning zero on the disabled path is a deliberate behavior.
 If the requirement is to preserve the previous value, express an enabled register in \cd{always_ff} instead.
 For a state decoder, use a default next state and a normal \cd{case} with a defined fallback.
-\cd{unique case} expresses a checking/optimization intent; it does not replace complete assignments or correct encodings.
+
 
 \subsection{At an edge, every register reads the old state}
 Use nonblocking assignments for register updates. Right-hand sides are evaluated using the state visible when the block executes;
@@ -228,8 +252,11 @@ With \cd{a = b; b = a;} in one procedural execution, the second statement would 
 \par\noindent\begin{minipage}{\linewidth}
 \begin{svcode}
 always_ff @(posedge clk) begin
-    if (rst) q <= '0;
-    else if (en) q <= d;
+    if (rst) begin
+        q <= 8'd0;
+    end else if (en) begin
+        q <= d;
+    end
 end
 \end{svcode}
 \end{minipage}\par
@@ -242,9 +269,10 @@ Prefer one clear priority chain; never depend on scheduling order between separa
 The counter runs from zero to \cd{LIMIT-1}. An enabled terminal edge wraps it and produces one cycle of \cd{tick}.
 Reset has priority over enable.
 \svfile{examples/counter.sv}
-\cd{CW'(LIMIT-1)} is a sized cast to \cd{CW} bits.
+The example uses a 4-bit count and supports \cd{LIMIT} from 1 through 16.
+Compare against the last legal count, \cd{LIMIT-1}. A larger supported limit also needs enough count bits.
 For \cd{LIMIT=3} and enable continuously high, post-edge counts are \cd{1,2,0,1,2,0}; ticks are \cd{0,0,1,0,0,1}.
-For \cd{LIMIT=1}, every enabled edge is terminal. The guarded width keeps that configuration legal.
+For \cd{LIMIT=1}, every enabled edge is terminal. Its count stays zero and each enabled edge produces a tick.
 \transfer{Write a table of old state, input conditions, and new state.
 Resolve priority explicitly when reset, load, clear, and increment can coincide.}
 
@@ -254,6 +282,7 @@ The state should describe the transaction's progress, not merely label lines of 
 
 Consider a block that sums exactly \cd{N} incoming bytes. A start command captures \cd{N}; input bubbles must not consume a byte.
 Use three states: IDLE accepts a command, RUN accepts data, DONE reports completion for one cycle.
+\Needspace{12\baselineskip}
 \begin{longtable}{@{}L{3cm}L{6cm}L{7cm}@{}}
 \toprule State & Event & Action / next state \\ \midrule\endhead
 IDLE & Start with \(N>0\) & Clear sum, capture count, enter RUN.\\
@@ -265,9 +294,11 @@ DONE & Next edge & Return to IDLE.\\
 \end{longtable}
 The remaining count means ``items still to be accepted'', so its old value is 1 on the final transfer.
 Do not decrement merely because a cycle passed.
-\svpart{examples/stream_sum.sv}{11}{29}
+\svpart{examples/stream_sum.sv}{11}{20}
+The named constants encode the three states, just as in a conventional Verilog FSM.
+\svpart{examples/stream_sum.sv}{22}{42}
 The next-state block computes only a decision. The sequential block owns the stored state and datapath registers.
-\svpart{examples/stream_sum.sv}{30}{45}
+\svpart{examples/stream_sum.sv}{44}{59}
 The full file supplies the ports and declarations. \cd{in_ready} is true only in RUN; \cd{done} is true in DONE.
 The final data edge updates both \cd{sum} and the state, so the completed sum is available while \cd{done} is high.
 Starts while busy are ignored by this contract. A held start can launch another command once IDLE returns; use a pulse or a proper command handshake.
@@ -322,9 +353,11 @@ The invariant is \(0\leq\text{count}\leq\text{DEPTH}\).
 Empty means count is zero; full means count equals depth.
 A full FIFO can accept a replacement when the old head will leave at the same edge.
 An empty FIFO cannot pop in this design, even if a new input arrives at that edge.
-\svfile{examples/sync_fifo.sv}
-The casts \cd{AW'(...)} and \cd{CW'(...)} size constant comparisons explicitly.
-The pointer width represents addresses; the count width must also represent DEPTH itself.
+This byte-wide example supports \cd{DEPTH} from 1 through 8. Three pointer bits cover addresses 0 through 7;
+four count bits also represent a full occupancy of 8. \cd{LAST_ADDR} and \cd{FULL_COUNT} are ordinary constants with declared widths.
+\svpart{examples/sync_fifo.sv}{1}{24}
+Update each pointer only when its operation is accepted. Full \cd{if}/\cd{else} branches make the wrap explicit.
+\svpart{examples/sync_fifo.sv}{26}{55}
 Explicitly wrapping at \cd{DEPTH-1} supports depth 3 as well as powers of two.
 At depth 1, simultaneous push/pop transfers the old word and replaces it with the new word.
 Reset discards all entries by clearing pointers and count; it need not clear the data array.
@@ -353,7 +386,7 @@ Two addresses in one cycle require two available accesses, separate banks, repli
 
 \subsection{A synchronous-read RAM model}
 The request address and enable are sampled at a rising edge. Read data and its valid bit update after that edge.
-The model below accepts one read and one write per cycle, with valid addresses in \cd{0..DEPTH-1}.
+The model below accepts one read and one write per cycle, with eight byte locations addressed from 0 through 7.
 It specifies old data when the same address is read and written at the same edge.
 \svfile{examples/sync_ram.sv}
 Both right-hand sides see the pre-edge memory contents. A later write statement does not make this a new-data read.
@@ -427,7 +460,8 @@ The width is a range budget, not a rule that makes arbitrary later additions saf
 \svfile{examples/mac.sv}
 This block computes one signed integer MAC result at an accepting edge and registers its valid flag with that result.
 It has no ready input; it accepts every valid cycle and cannot absorb downstream backpressure.
-The separate signed \cd{product_extended} makes sign extension into the accumulator width explicit.
+The signed 16-bit \cd{product} holds the full 8-by-8 multiply.
+Assigning it to signed 20-bit \cd{product_extended} preserves its value before adding the 20-bit accumulator.
 Overflow wraps here. Saturation would require computing a wider result and clamping it before narrowing.
 
 \subsection{A binary point is an interpretation of stored bits}
@@ -479,8 +513,9 @@ always_ff @(posedge clk) begin
             product1 <= x * weight;
             bias1 <= bias;
         end
-        if (valid1)
+        if (valid1) begin
             result <= product1 + bias1;
+        end
     end
 end
 \end{svcode}
@@ -668,16 +703,8 @@ Use an independently expressed model: a Python queue for a FIFO and ordinary ari
 Waveforms help answer a concrete question: ``At which first edge did valid, ownership, or data diverge?''
 Check the first mismatch and its preceding edge before scanning a long trace.
 
-Assertions can also state invariants such as occupancy bounds and stable stalled output.
-For example, this concurrent SystemVerilog assertion says a stalled word survives to the next sampled edge unless reset intervenes:
-\par\noindent\begin{minipage}{\linewidth}
-\begin{svcode}
-assert property (@(posedge clk) disable iff (rst)
-    out_valid && !out_ready |=> out_valid && $stable(out_data));
-\end{svcode}
-\end{minipage}\par
-Simulator support for concurrent assertions varies. The supplied Icarus tests check the small examples through Python; this assertion is an illustrative property, not part of those builds.
-In formal verification, assumptions constrain legal input behavior; assertions check the DUT's obligations. Overrestricting inputs can make a broken design appear correct.
+Use plain Python checks for invariants too: occupancy stays within the buffer capacity, and a valid stalled output keeps the same value until it is accepted.
+Save the preceding value in a Python variable and compare it at the next edge. The local cocotb tests exercise these rules.
 \transfer{Turn each sentence of the interface contract into a check. Include both correctness of returned values and conservation of accepted work: no unexplained loss, duplication, or reordering.}
 
 \section{Refresh the tiny-tpu project efficiently}\label{sec:project}
@@ -782,6 +809,7 @@ It does not claim formal ASD-STE100 certification.
 The linked primary sources are for checking a specific detail; they are not additional required reading.
 \begin{itemize}
 \item \href{https://github.com/tiny-tpu-v2/tiny-tpu/tree/04ad69238072369ac3b5c43c495a3124b62a95aa}{tiny-tpu source snapshot}: the project map and implementation-specific observations.
+\item \href{https://github.com/kennykguo/veri-nn/blob/main/fpga_demo/matrix_multiply.v}{veri-nn matrix controller}; \href{https://github.com/kennykguo/veri-nn/blob/main/fpga_demo/mm1_memory.v}{memory module}: familiar named states, explicit widths, and ordinary array access.
 \item \href{https://github.com/lowRISC/style-guides/blob/master/VerilogCodingStyle.md}{lowRISC Verilog style guide}; \href{https://docs.amd.com/r/2025.2-English/ug901-vivado-synthesis/Always-Procedures}{AMD synthesis: always procedures}: procedural ownership and synthesis-oriented coding.
 \item \href{https://www.intel.com/content/www/us/en/docs/programmable/683082/25-1/use-synchronous-resets.html}{Intel design recommendations}; \href{https://www.intel.com/programmable/technical-pdfs/683323.pdf}{Intel Quartus design recommendations}: memory inference and reset limitations.
 \item \href{https://ihp-open-pdk-docs.readthedocs.io/en/latest/contents/reference_libraries/sram.html}{IHP Open PDK SRAM documentation}: concrete macro interfaces and implementation views.

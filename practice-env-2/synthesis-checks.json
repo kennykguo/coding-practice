@@ -35,6 +35,11 @@
       "module": "stream_sum",
       "default_parameters": true,
       "passed": true
+    },
+    {
+      "module": "lane_adders",
+      "default_parameters": true,
+      "passed": true
     }
   ],
   "scope": "Parse, hierarchy, process lowering, structural check, and no inferred latches. No technology mapping or timing analysis."

@@ -1,0 +1,130 @@
+{
+  "source": "https://hdlbits.01xz.net/wiki/Problem_sets",
+  "reviewed": "2026-10-27",
+  "problems": [
+    {
+      "id": "01",
+      "key": "mux_slice",
+      "title": "Packed-vector selection",
+      "url": "https://hdlbits.01xz.net/wiki/Mux256to1v",
+      "starter": "starters/01_mux_slice.sv"
+    },
+    {
+      "id": "02",
+      "key": "decode",
+      "title": "Latch-free decoder",
+      "url": "https://hdlbits.01xz.net/wiki/Always_nolatches",
+      "starter": "starters/02_decode.sv"
+    },
+    {
+      "id": "03",
+      "key": "byte_enable",
+      "title": "Byte-enabled register",
+      "url": "https://hdlbits.01xz.net/wiki/Dff16e",
+      "starter": "starters/03_byte_enable.sv"
+    },
+    {
+      "id": "04",
+      "key": "overflow",
+      "title": "Signed addition overflow",
+      "url": "https://hdlbits.01xz.net/wiki/Exams/ece241_2014_q1c",
+      "starter": "starters/04_overflow.sv"
+    },
+    {
+      "id": "05",
+      "key": "counter",
+      "title": "Enabled modulo-10 counter",
+      "url": "https://hdlbits.01xz.net/wiki/Countslow",
+      "starter": "starters/05_counter.sv"
+    },
+    {
+      "id": "06",
+      "key": "shift",
+      "title": "Arithmetic shift register",
+      "url": "https://hdlbits.01xz.net/wiki/Shift18",
+      "starter": "starters/06_shift.sv"
+    },
+    {
+      "id": "07",
+      "key": "edge",
+      "title": "Sampled rising-edge detector",
+      "url": "https://hdlbits.01xz.net/wiki/Edgedetect",
+      "starter": "starters/07_edge.sv"
+    },
+    {
+      "id": "08",
+      "key": "serial",
+      "title": "Serial receiver with datapath",
+      "url": "https://hdlbits.01xz.net/wiki/Fsm_serialdata",
+      "starter": "starters/08_serial.sv"
+    },
+    {
+      "id": "09",
+      "key": "pipeline",
+      "title": "Two-stage elastic pipeline",
+      "starter": "starters/09_pipeline.sv",
+      "kind": "local_design",
+      "test_module": "test_designs",
+      "configurations": [
+        {}
+      ]
+    },
+    {
+      "id": "10",
+      "key": "fifo",
+      "title": "Byte FIFO, including non-power-of-two depth",
+      "starter": "starters/10_fifo.sv",
+      "kind": "local_design",
+      "test_module": "test_designs",
+      "configurations": [
+        {
+          "DEPTH": 1
+        },
+        {
+          "DEPTH": 3
+        },
+        {
+          "DEPTH": 8
+        }
+      ]
+    },
+    {
+      "id": "11",
+      "key": "scratchpad",
+      "title": "Single-outstanding scratchpad controller",
+      "starter": "starters/11_scratchpad.sv",
+      "kind": "local_design",
+      "test_module": "test_designs",
+      "configurations": [
+        {}
+      ]
+    },
+    {
+      "id": "12",
+      "key": "arbiter",
+      "title": "Buffered round-robin stream merge",
+      "starter": "starters/12_arbiter.sv",
+      "kind": "local_design",
+      "test_module": "test_designs",
+      "configurations": [
+        {}
+      ]
+    },
+    {
+      "id": "13",
+      "key": "dot",
+      "title": "Pipelined signed four-term dot product",
+      "starter": "starters/13_dot.sv",
+      "kind": "local_design",
+      "test_module": "test_designs",
+      "configurations": [
+        {
+          "W": 4
+        },
+        {
+          "W": 8
+        }
+      ]
+    }
+  ]
+}
