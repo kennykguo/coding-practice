@@ -1,98 +1,423 @@
 # Transactions and isolation
 
-Read this once, then close it and redraw the two tables from memory.
+Read this page from top to bottom. Each section uses only what the sections before it explained. Section
+12 has the summary tables: when you have finished, close the page and redraw them from memory.
 
-## The words
+## 1. The problem
 
-- **Transaction**: a group of reads and writes that must act as one step.
-- **Atomic**: all of the writes happen, or none of them. Rollback and crashes leave no partial result.
-- **Consistent**: the invariants of the application hold before and after (for example: money is not created).
-- **Isolated**: transactions that run at the same time do not see each other's partial work.
-- **Durable**: after commit returns, the data survives a crash (write-ahead log, then flush).
+A store holds one number: `x = 10`. Two clients each want to add 1 to it. To add 1, a client does two
+things: it reads `x`, then it writes back the value it read plus 1.
 
-## Serializable
+If the clients run one after the other, the result is 12:
 
-> The result is the same as if the committed transactions had run **one at a time, in some order**.
+```
+client A: read x  → 10
+client A: write x = 11
+client B: read x  → 11
+client B: write x = 12          x = 12. Correct.
+```
 
-- "Some order" is any order. It does not have to match the order of wall-clock time.
-- **Strict serializable** (adds linearizable): the order also respects real time. If T1 commits before T2
-  begins, T1 is before T2 in the order.
-- Test for a schedule: draw one node per transaction. Draw an edge T1 → T2 when T1 touches an item before
-  T2 touches the same item and at least one of the two is a write. **No cycle = serializable.**
-- The three conflict pairs are read-write, write-read and write-write. Read-read never conflicts.
+If their steps mix, this can happen:
 
-## Anomalies
+```
+client A: read x  → 10
+client B: read x  → 10          B reads before A has written
+client A: write x = 11
+client B: write x = 11          x = 11. One of the two additions is gone.
+```
+
+Nothing crashed, and every single step did what it was told. The result is still wrong. The rest of this
+page answers two questions: what exactly does "wrong" mean here, and how do you build a store that
+prevents it?
+
+## 2. What a transaction is
+
+A **transaction** is a group of reads and writes that a client wants treated as one step. The client
+marks the group itself: `begin`, then the reads and writes, then either `commit` (keep the changes) or
+`rollback` (throw them away). This is what you built in round 01.
+
+The store makes two promises about a transaction that matter in this round:
+
+- **Atomic** means all or nothing. Either every write of the transaction takes effect, or none does. In
+  round 01, `rollback` gave you this: it dropped the whole buffer of writes.
+- **Isolated** means that a transaction is not disturbed by other transactions that run at the same
+  time. The lost addition in section 1 is a failure of isolation.
+
+You will also hear the word "ACID". The A and the I are the two promises above. The C stands for
+*consistent*: the rules of the application still hold after the transaction, for example "money is never
+created". The D stands for *durable*: once `commit` has returned, the data survives a crash. The
+pseudocode round is about A and I.
+
+## 3. What "correct" means: serializable
+
+We need an exact test that says whether a mixed execution is acceptable. The reasoning goes in three
+steps:
+
+1. Running transactions one at a time is always safe. No transaction can ever see another one half done.
+2. One at a time is slow, so we want to let the steps of different transactions mix.
+3. So we accept a mixed execution only if its result is one that some one-at-a-time execution could also
+   have produced.
+
+Step 3 is the definition. An execution is **serializable** if its result equals the result of running
+the same committed transactions one at a time, in some order.
+
+Apply it to section 1. There are two one-at-a-time orders: A then B, or B then A. Both give `x = 12`.
+The mixed execution gave `x = 11`. No order gives 11, so that execution is not serializable.
+
+Two details that interviewers ask about:
+
+- **"In some order" means any order.** Suppose A does `set x = 1` and B does `set x = 2`. A then B leaves
+  2, and B then A leaves 1. Both results are acceptable, because each one matches a one-at-a-time order.
+  Serializable does not say which order you get.
+- **Strict serializable** is a stronger promise. It adds a rule about the clock: if one transaction
+  finished before another one started, it must also come first in the order. Plain serializable does not
+  promise that.
+
+## 4. How to check an execution by hand
+
+In the round you will be asked to trace two overlapping transactions on the board and say whether the
+result is serializable. This is the method. Call the transactions T1 and T2.
+
+**Step 1: find the conflicts.** Two operations *conflict* when all three of these are true: they come
+from different transactions, they touch the same key, and at least one of them is a write. Two reads
+never conflict, because a read changes nothing.
+
+**Step 2: every conflict forces an order.** Suppose T1's operation happened first. Then in any
+one-at-a-time order that gives the same result, T1 must run before T2. The reason is that swapping two
+conflicting operations would change what a read returns or which write lands last. Write the forced order
+as an arrow: `T1 → T2` means "T1 must come before T2".
+
+**Step 3: look for a contradiction.** If you have both `T1 → T2` and `T2 → T1`, no one-at-a-time order
+can satisfy both, so the execution is not serializable. If the arrows never form such a loop, the
+execution is serializable, and the arrows tell you the order.
+
+The execution from section 1, with A and B as the two transactions:
+
+```
+1   A: read x
+2   B: read x
+3   A: write x
+4   B: write x
+```
+
+- Lines 2 and 3: B reads `x`, and later A writes `x`. So `B → A`.
+- Lines 1 and 4: A reads `x`, and later B writes `x`. So `A → B`.
+- `A → B` and `B → A` contradict each other. Not serializable.
+
+The textbook name for this drawing is a *precedence graph*, and the loop is called a *cycle*.
+
+## 5. Names for what goes wrong
+
+An **anomaly** is a named kind of wrong result. Interviewers use the names, so you need to connect each
+name to a small example.
+
+**Lost update.** This is section 1. Two transactions read the same value, and each writes a new value
+that is based on what it read. The second write replaces the first one without ever having seen it.
+
+**Dirty read.** T2 reads a value that T1 has written but not committed. Then T1 rolls back.
+
+```
+T1: set x = 5            (not committed)
+T2: get x → 5
+T1: rollback             x goes back to its old value
+```
+
+T2 now holds a 5 that officially never existed. Whatever T2 does with it is based on something false.
+
+**Non-repeatable read.** T1 reads the same key twice and gets two different answers, because T2
+committed a change in between.
+
+```
+T1: get x → 1
+T2: set x = 2, commit
+T1: get x → 2
+```
+
+Why it is wrong: in a one-at-a-time order T2 runs entirely before T1 or entirely after it. Either way T1
+would see the same value both times.
+
+**Phantom.** The same problem, but for a question about many rows instead of one key. T1 counts the rows
+that match a condition. T2 inserts a new row that matches. T1 counts again and gets a different number.
+The new row is the "phantom". It has its own name because the obvious fix fails: locking the rows that T1
+read does not help, since the new row did not exist when T1 read.
+
+**Write skew.** This is the subtle one, so expect a question on it. Two transactions read the same data,
+each makes a decision from it, and then they write *different* keys. Each write is fine alone. Together
+they break a rule.
+
+```
+Rule: at least one doctor must be on call.        alice = on, bob = on
+
+T1 (for Alice): reads both → 2 on call, so Alice may leave
+T2 (for Bob):   reads both → 2 on call, so Bob may leave
+T1: set alice = off, commit
+T2: set bob = off, commit                         Nobody is on call.
+```
+
+One at a time, the second transaction would have read "1 on call" and refused. Notice how this differs
+from a lost update: no write was replaced, because the two transactions wrote different keys. So a check
+that only asks "did somebody else write the key that I wrote?" cannot see it. This matters in section 9.
+
+**Dirty write.** T2 overwrites a value that T1 has written but not committed. Every design below prevents
+it, so it rarely comes up.
+
+## 6. Way 1: one lock for the whole store
+
+Sections 6 to 9 are four ways to build a serializable store. Each one fixes the biggest weakness of the
+one before. In the interview, go in the same order and say the simple one first.
+
+**The idea.** Serializable means "as if one at a time". The simplest way to get that is to really run one
+transaction at a time.
+
+**How.** There is a single lock for the whole store. `begin` takes it. `commit` and `rollback` release
+it. Inside, the transaction buffers its writes exactly as in round 01.
+
+**Why it is correct.** Only one transaction can be between `begin` and `commit` at any moment. So the
+execution is a one-at-a-time execution, and nothing needs to be proved.
+
+**What is wrong with it.** Two things:
+
+- Two transactions can never run together, even when they touch completely different keys.
+- A client that calls `begin` and then stops (it crashed, or it is slow) blocks everyone forever. The fix
+  is a timeout: after some seconds, abort the transaction that holds the lock.
+
+## 7. Way 2: one lock per key (two-phase locking)
+
+**The idea.** Two transactions only disturb each other when they touch the same key. So lock single keys
+and not the whole store. Transactions on different keys then run at the same time.
+
+**Two kinds of lock.** Readers do not disturb each other, but a writer disturbs everyone. So each key has
+a lock that can be held in two ways:
+
+- A **shared lock** (written S) is taken to read a key. Many transactions can hold S on the same key at
+  the same time.
+- An **exclusive lock** (written X) is taken to write a key. Only one transaction can hold it, and nobody
+  else can hold S on that key meanwhile.
+
+A transaction that cannot get the lock it needs waits until the lock is free.
+
+**When may a transaction release a lock?** It is tempting to release a lock as soon as the read or write
+is done. That is not safe. Here `x = 10` and `y = 10`, and T1 releases its lock on `x` right after
+reading:
+
+```
+T1: get x → 10, release the lock on x
+T2: set x = 20, set y = 20, commit
+T1: get y → 20
+```
+
+T1 has seen the old `x` together with the new `y`. That state never existed. Check it with the method of
+section 4: T1 read `x` before T2 wrote it, so `T1 → T2`. T2 wrote `y` before T1 read it, so `T2 → T1`. The
+arrows contradict each other.
+
+The rule that prevents this gives the method its name. **Two-phase locking** means that a transaction has
+two phases: first it only takes locks, then it only releases them. It never takes a lock after it has
+released one. In practice you use the simplest form, **strict** two-phase locking: hold every lock until
+`commit` or `rollback`, then release them all together. Holding the locks to the end has a second
+benefit. Nobody can read a value that you wrote before you commit, so dirty reads are impossible.
+
+**Check it on the lost update.** A takes S on `x` and reads 10. B takes S on `x` and reads 10. A now
+wants X on `x`, but B holds S, so A waits. B wants X on `x`, but A holds S, so B waits. Neither can
+continue. The wrong result is prevented, but there is a new problem: the two wait for each other forever.
+This is a *deadlock*, and section 10 explains what to do about it.
+
+**What is wrong with it.**
+
+- Deadlocks, as you just saw.
+- Phantoms. You cannot lock a row that does not exist yet. A transaction that counts rows must lock a
+  whole range or the whole table.
+- Readers and writers block each other, even when the reader only wants a quick look.
+
+## 8. Way 3: no locks, check at commit (optimistic)
+
+**The idea.** If conflicts are rare, waiting for locks is wasted time. So let every transaction run
+freely, and check only at the end whether anything it relied on has changed. This is called *optimistic*
+because it assumes that no conflict will happen. Locking is called *pessimistic* for the opposite reason.
+
+**What you need.**
+
+- Every key has a **version number**. It goes up by 1 each time a committed write changes the key.
+- Every transaction keeps two private things. One is its **read set**: for each key it read, the version
+  number it saw. The other is its buffer of writes, as in round 01.
+
+**How commit works.** `commit` does two things as one indivisible step, protected by a short lock around
+just this step:
+
+1. **Validate.** For every key in the read set, look at the key's version now. If it differs from the
+   version the transaction saw, somebody changed the key in the meantime. The transaction's decisions
+   were based on old data, so it fails. The client runs the whole transaction again from the start.
+2. **Apply.** If every version still matches, write the buffered values into the store and raise the
+   versions of those keys.
+
+**Why it is correct.** If validation passes, nothing that the transaction read has changed since it read
+it. So the result is the same as if the whole transaction had run in the single instant of its commit.
+Commits happen one at a time, because of the short lock. So the one-at-a-time order is simply the order
+of the commits.
+
+**Why validate and apply must be one step.** If they were separate, another transaction could commit
+between your check and your write, and your check would be out of date when you write.
+
+**Check it on the lost update.** A and B both read `x` at version 3. A commits first: the version is
+still 3, so A passes, writes 11 and raises the version to 4. B commits: it saw version 3, and the version
+is now 4, so B fails. B runs again, reads 11 and writes 12. Correct.
+
+**What is wrong with it.** When conflicts are common, transactions keep failing and being redone. A long
+transaction may never get through, because some short one always changes a key it read.
+
+## 9. Way 4: snapshots (many versions per key)
+
+**The problem it solves.** In way 2 a reader waits for writers. In way 3 a long reader fails whenever
+someone changes a key it read. But most real workloads are mostly reads, and a reader should not have to
+wait or fail at all.
+
+**The idea.** Never overwrite a value. Keep the old values too, and label each one with the time it was
+committed. Then every transaction can read from a frozen picture of the store as it was at the moment the
+transaction began. That frozen picture is called a **snapshot**.
+
+**How.**
+
+- The store has a counter of commits. Each commit gets the next number: 1, 2, 3 and so on. This number
+  is the **commit timestamp**.
+- Every key has a list of versions. Each version is a pair: the commit timestamp and the value.
+- `begin` remembers the current value of the counter. Call it the transaction's `start_ts`.
+- `get(k)` returns the transaction's own buffered write if it has one. Otherwise it returns the newest
+  version of `k` whose commit timestamp is at most `start_ts`. Everything committed after the transaction
+  began is ignored.
+- `set(k, v)` goes into the private buffer.
+- `commit` does this under a short lock. For each key the transaction wrote, it asks: has somebody else
+  committed a newer version of this key since my `start_ts`? If yes, the transaction fails and must be
+  retried. If no, it takes the next commit timestamp and appends its values as new versions.
+
+The rule in `commit` is called **first committer wins**: of two transactions that wrote the same key, the
+one that commits first keeps its write, and the other one must retry.
+
+**What you get.** A transaction that only reads never waits and never fails: it reads old versions that
+nobody will change. The lost update is caught too: A and B both wrote `x`, so the second one to commit
+fails.
+
+**The names.** Keeping several versions per key is called *multi-version concurrency control*, or MVCC.
+The guarantee that it gives is called **snapshot isolation**.
+
+**What it misses: write skew.** Go back to the two doctors in section 5. Both transactions begin with
+a snapshot that says "2 on call". T1 writes `alice`, and T2 writes `bob`. At commit, the check looks only
+at the keys that were *written*. Nobody else wrote `alice`, and nobody else wrote `bob`, so both commits
+pass. Nobody is on call. So snapshot isolation is **not** serializable, and write skew is the example
+that shows it. Interviewers like this point.
+
+**How to fix it.** Three options, simplest first:
+
+1. Validate the read set at commit as well, as in way 3. T2 read `alice`, and `alice` has changed, so T2
+   fails.
+2. Make the two transactions write a common key, so that the existing check catches them. For example,
+   both update a row that holds the number of doctors on call.
+3. *Serializable snapshot isolation*: the store records which transaction read data that another one
+   overwrote, and aborts a transaction when it sees the dangerous pattern. It is enough to know the name
+   and that it exists.
+
+**Cleaning up old versions.** A version can be deleted when no running transaction can still read it:
+that is, when a newer version exists that is itself old enough for every running transaction to see.
+
+## 10. Deadlock
+
+A **deadlock** is a group of transactions in which each one waits for a lock that another one holds, so
+none can ever continue. Section 7 had one on a single key. Here is one on two keys:
+
+```
+T1: locks a
+T2: locks b
+T1: wants b → waits for T2
+T2: wants a → waits for T1          Each waits for the other, forever.
+```
+
+There are four ways to deal with it:
+
+- **A fixed order.** Everyone takes locks in the same order, for example sorted by key. Then T2 would
+  also have asked for `a` first, and it would have waited there without holding `b`. No loop can form.
+  The limit: you must know all the keys before you start. In a key-value store where `get` and `set`
+  arrive one at a time, you do not. In round 05 (transfers) you do.
+- **A timeout.** A transaction that has waited longer than some limit aborts and retries. This is simple.
+  Its cost is that it sometimes aborts a transaction that was only waiting for a slow one.
+- **Detection.** The store records who waits for whom. This record is called the *wait-for graph*. Before
+  a transaction starts to wait, the store checks whether that would close a loop. If so, it aborts one
+  transaction in the loop.
+- **Age rules.** Every transaction gets a timestamp at `begin`, and waiting is allowed in only one
+  direction of age, so a loop cannot form. There are two variants. In *wait-die*, an older transaction
+  may wait for a younger one, but a younger one that needs an older one's lock aborts itself. In
+  *wound-wait*, an older transaction forces the younger holder to abort, and a younger one may wait for
+  an older one. It is enough to know the two names.
+
+An aborted transaction releases all its locks and runs again from the start.
+
+## 11. Isolation levels
+
+Full serializability costs speed, so databases let you choose a weaker promise. Each choice has a name,
+and is defined by which anomalies from section 5 it prevents. These choices are the **isolation levels**.
+
+| Level | In plain words | Prevents | Still allows |
+|---|---|---|---|
+| Read uncommitted | Almost no protection | Dirty write | Dirty read and everything else |
+| Read committed | You only ever read committed data | Dirty read | Non-repeatable read, lost update, phantom, write skew |
+| Snapshot isolation | You read from one frozen picture (way 4) | Also non-repeatable read, lost update and most phantoms | Write skew |
+| Serializable | As if one at a time (way 1, 2 or 3, or way 4 with a fix) | Everything | Nothing |
+
+One trap: many databases call snapshot isolation "repeatable read".
+
+## 12. Summary: redraw these from memory
+
+The four ways to build it:
+
+| Way | The idea | Its weak point |
+|---|---|---|
+| 1. One lock | Really run one at a time | Nothing runs together. A stopped client blocks everyone |
+| 2. A lock per key, held to the end | Block only transactions on the same key | Deadlock, phantoms |
+| 3. Optimistic | Run freely, check the versions you read at commit | Many retries when conflicts are common |
+| 4. Snapshots | Read a frozen picture, check the keys you wrote at commit | Write skew: not serializable without a fix |
+
+The anomalies:
 
 | Anomaly | What happens | Smallest example |
 |---|---|---|
-| Dirty read | T2 reads a value that T1 wrote and has not committed. T1 rolls back. | T1 `set x=5`; T2 `get x` → 5; T1 rollback |
-| Dirty write | T2 overwrites a value that T1 wrote and has not committed. | Two writers on `x` and `y` leave `x` from T1 and `y` from T2 |
-| Non-repeatable read | T1 reads `x` twice and gets two values, because T2 committed in between. | T1 `get x` → 1; T2 `set x=2`, commit; T1 `get x` → 2 |
-| Lost update | Both read, both compute, both write. One write is lost. | Counter: both read 10, both write 11 |
-| Phantom | T1 runs a query on a condition twice. T2 inserts a row that matches. | "count jobs where state=PENDING" changes |
-| Write skew | Both read the same items, then write **different** items. Each result is valid alone. Together they break an invariant. | Two doctors on call, both read "2 on call", each goes off call |
+| Lost update | Both read, both write from what they read. One write is replaced unseen | Both read 10, both write 11 |
+| Dirty read | T2 reads a value that T1 wrote and then rolled back | T1 `set x = 5`; T2 `get x` → 5; T1 rollback |
+| Non-repeatable read | T1 reads a key twice and gets two answers | T1 reads 1; T2 sets 2 and commits; T1 reads 2 |
+| Phantom | T1 asks a question about many rows twice. T2 inserted a matching row in between | A count of pending jobs changes |
+| Write skew | Both read the same data, then write different keys. Together they break a rule | Two doctors both go off call |
+| Dirty write | T2 overwrites a value that T1 has not committed | Rarely asked |
 
-## Isolation levels
+The isolation levels are the table in section 11.
 
-| Level | Stops | Still allows | Usual implementation |
-|---|---|---|---|
-| Read uncommitted | dirty write | dirty read and the rest | write locks only |
-| Read committed | dirty read | non-repeatable read, lost update, phantom, write skew | write locks held to commit; reads see the last committed value |
-| Snapshot isolation ("repeatable read" in many databases) | non-repeatable read, lost update, most phantoms | **write skew** | MVCC: read from a snapshot, first committer wins on write-write |
-| Serializable | all of them | nothing | serial execution, two-phase locking, optimistic validation, or serializable snapshot isolation |
+## 13. Sentences to have ready
 
-## Four ways to get serializable
+Each one is a line you can say in the round, with the section that explains it.
 
-1. **Run them one at a time.** One global lock held from `begin` to `commit`, or one thread that runs
-   transactions from a queue. Correct at once. No concurrency. A slow client blocks everyone, so add a
-   timeout. *Start here in the interview.*
-2. **Two-phase locking (2PL).** Shared lock to read, exclusive lock to write. Phase 1 only takes locks,
-   phase 2 only releases. **Strict** 2PL holds all locks until commit or abort, which also stops dirty
-   reads and cascading aborts. Problems: deadlock, and phantoms (needs range or table locks).
-3. **Optimistic concurrency control (OCC).** Run with no locks. Keep a read set (key → version seen) and a
-   write buffer. At commit, under one short lock: check that every key you read still has the version you
-   saw. If yes, apply the writes and raise the versions. If no, abort and retry. Good when conflicts are
-   rare. Bad when they are common (retry storms, starvation of long transactions).
-4. **Snapshot isolation plus a check (SSI).** MVCC as below, and also track read-write dependencies between
-   transactions that overlap. Abort one transaction when it has both an incoming and an outgoing
-   read-write edge.
+- "I will start with one lock for the whole store. It is serializable because transactions really do run
+  one at a time. Then I will make the locking finer." (Section 6)
+- "Before I change it, let me take two transactions that overlap and trace them on the board."
+  (Section 4)
+- "This is serializable in the order of the commits, because the check and the write happen as one step
+  under one lock." (Section 8)
+- "Snapshot isolation is not serializable. The example that shows it is write skew." (Section 9)
+- "A transaction that failed must run again from the start, because what it read is out of date."
+  (Section 8)
 
-## MVCC in six lines
+## 14. The same ideas in the two design rounds
 
-- Each key keeps a list of versions: `(commit_ts, value)`.
-- `begin`: `start_ts = last committed timestamp`.
-- `get(k)`: your own buffered write, else the newest version with `commit_ts <= start_ts`.
-- `set(k, v)`: goes to your private buffer.
-- `commit`: under a short lock, abort if any key you wrote has a version newer than `start_ts`
-  (first committer wins). Else take the next timestamp and append your versions.
-- Readers never block writers, writers never block readers. Garbage: drop versions that are older than the
-  oldest active `start_ts`, but keep the newest one at or below it.
+The design rounds use other words for the same problems. `notes/02-job-execution.md` explains those words
+in full. Come back to this list after you have read it.
 
-## Deadlock
-
-Needs four things at once: mutual exclusion, hold and wait, no preemption, a cycle of waiters.
-Break any one:
-
-- **Order**: always take locks in one global order (sorted keys). Only works when you know the keys first.
-- **Timeout**: give up after N ms, abort, retry with backoff. Simple. Can abort without a real deadlock.
-- **Detect**: keep a wait-for graph. On a cycle, abort the youngest transaction.
-- **Timestamps**: *wait-die* (an older transaction waits, a younger one aborts) or *wound-wait* (an older
-  one aborts the younger holder). No cycles are possible.
-
-## Sentences to have ready
-
-- "I will start with one global lock. It is serializable by construction. Then I will make it finer."
-- "Before I change it, here are two transactions that overlap. Let me trace them on the board."
-- "This is serializable in commit order, because validation and write happen under the same lock."
-- "Snapshot isolation is not serializable. The counter-example is write skew."
-- "A retry of an aborted transaction must run the whole body again, because its reads were stale."
-
-## Where this shows up in the two design rounds
-
-| Design problem | Same idea |
-|---|---|
-| Two workers claim one job | Lost update. Fix with compare-and-set on the job row (a version or `WHERE state = 'PENDING'`). |
-| Old worker writes after its lease expired | Stale write. Fix with a fencing token: the attempt number is the version. |
-| Client retries a submit | Duplicate write. Fix with an idempotency key and a unique constraint. |
-| Stage writes half an output file | Atomicity. Write to a temporary path, then rename. |
-| "Mark done" and "write result" are two steps | Two-item invariant. One transaction, or make the result write the commit point. |
+- **Two workers both try to take the same job.** This is a lost update. The fix is way 3 in small: "set
+  the owner of this job, but only if it has no owner yet". The database runs that as one step, so exactly
+  one worker succeeds.
+- **A worker was paused for a long time, the job was given to another worker, and now the first one wakes
+  up and writes its result.** This is a write that is based on out-of-date data. The fix is a version
+  check: every time the job is handed out it gets the next attempt number, and a write that carries an
+  old attempt number is refused. That number is called a *fencing token*.
+- **A client sends the same request twice, because the first answer got lost.** The write would happen
+  twice. The fix: the request carries an id that the client chose, and the store refuses a second insert
+  with the same id. That id is called an *idempotency key*.
+- **A pipeline stage crashes while it is writing its output file.** Half a file is a failure of "all or
+  nothing". The fix: write under a temporary name and rename the file at the end, because a rename
+  happens completely or not at all.
+- **"Mark the job done" and "store the result" are two separate writes.** A crash between them leaves a
+  job that is done with no result. The fix: put both in one transaction, or arrange that a single write
+  decides both.

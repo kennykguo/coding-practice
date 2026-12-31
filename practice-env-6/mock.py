@@ -237,7 +237,7 @@ def run_drill(topics):
                 elif a:
                     a.append(line.rstrip())
     random.shuffle(cards)
-    print(f"{len(cards)} cards. Answer ALOUD in two or three sentences, then press Enter. q = quit.\n")
+    print(f"{len(cards)} cards. Answer ALOUD in a few sentences, then press Enter. q = quit.\n")
     rounds = 0
     while cards:
         missed = []

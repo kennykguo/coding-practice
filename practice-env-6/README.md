@@ -29,6 +29,10 @@ python3 mock.py jobs/01        # one round
 
 Do not open a `key.md` before you have done the round. `t` shows the time, `done` ends early.
 
+A `key.md` is the answer key of its round. It is a model answer written in the order of the 45 minutes:
+it starts from the simplest thing that could work and adds one part for each problem, so every decision
+comes after the reason for it. It ends with a model answer to each curveball.
+
 A written attempt is kept in the round folder as `attempts/attempt-N.md`, exactly as it was written, and
 the corrected version as `solution.md`.
 
@@ -108,13 +112,13 @@ About 5 hours a day. Three rounds are kept **unseen** for the full mock: `jobs/0
 
 | Day | Focus | Do |
 |---|---|---|
-| **Thu Dec 31** | Transactions: the ideas | Read `notes/01-transactions.md`, redraw both tables from memory. `pseudocode/01` (untimed, then read the key). `pseudocode/02` timed. `drill transactions`. **Start the simulations** for the deep-dive numbers (30 minutes, let them run). |
-| **Fri Jan 1** | Transactions under time, then job execution | Morning: `pseudocode/04` timed. Redo `02` from a blank page in 25 minutes. Read `notes/04-numbers.md` and do the three examples yourself. Afternoon: read `notes/02-job-execution.md`, draw the picture, the state machine and the "what dies" table from memory. `jobs/01` untimed with the key next to you. |
+| **Thu Dec 31** | Transactions: the ideas | Read `notes/01-transactions.md` top to bottom, then redraw the tables of its section 12 from memory. `pseudocode/01` (untimed, then read the key). `pseudocode/02` timed. `drill transactions`. **Start the simulations** for the deep-dive numbers (30 minutes, let them run). |
+| **Fri Jan 1** | Transactions under time, then job execution | Morning: `pseudocode/04` timed. Redo `02` from a blank page in 25 minutes. Read `notes/04-numbers.md` and do the three examples yourself. Afternoon: read `notes/02-job-execution.md` top to bottom, then draw the three things in its section 17 from memory (the picture, the state diagram, the "what dies" table). `jobs/01` untimed with the key next to you. |
 | **Sat Jan 2** | Job execution: under time | `jobs/01` and `jobs/02` timed. One round with the AI interviewer (`jobs/01` again, it will go differently). `drill jobs`. Write the deep-dive paragraph (first draft). |
-| **Sun Jan 3** | Pipeline | Read `notes/03-data-pipeline.md`. `pipeline/01` untimed with the key, then timed. `pipeline/02` timed. `drill pipeline`. |
+| **Sun Jan 3** | Pipeline | Read `notes/03-data-pipeline.md` top to bottom, then redraw the four things in its section 14. `pipeline/01` untimed with the key, then timed. `pipeline/02` timed. `drill pipeline`. |
 | **Mon Jan 4** | AI interviewer, slides | One round with the AI interviewer (`pipeline/01`). Build the six slides with real numbers. `mock.py deep-dive` once. Finish the paragraph. |
 | **Tue Jan 5** | Full mock | Morning: **send the paragraph**. Then `onsite jobs/04 deep-dive pseudocode/05 pipeline/04`, no pauses except the breaks. Afternoon: read the four keys, redo the worst round. Evening: `drill` all topics. |
-| **Wed Jan 6** | Travel | No new material. `drill` on the plane (or the cards as files). Present the talk aloud twice. Reread the "Sentences to have ready" and the two pictures. Sleep. |
+| **Wed Jan 6** | Travel | No new material. `drill` on the plane (or the cards as files). Present the talk aloud twice. Reread the "Sentences to have ready" lists at the end of notes 01, 02 and 03, and redraw the two design pictures (`notes/02` section 10, `notes/03` section 7). Sleep. |
 
 The plan began a day late, so three rounds are now extras, for spare time only: `jobs/03`, `pipeline/03`,
 `pseudocode/03`. If another day is lost, read the keys of that day's rounds instead of doing them. Do not
@@ -147,10 +151,10 @@ Time by round over the week: job execution about 30%, pipeline 30%, transactions
 
 | Path | What |
 |---|---|
-| [notes/01-transactions.md](notes/01-transactions.md) | Anomalies, isolation levels, four ways to serializable, MVCC, deadlock |
-| [notes/02-job-execution.md](notes/02-job-execution.md) | State machine, lease and fencing, push or pull, retries, worker threads, what dies |
-| [notes/03-data-pipeline.md](notes/03-data-pipeline.md) | Shards, three layers of "do not redo", rate limits, half-way failures, RL intuitions |
-| [notes/04-numbers.md](notes/04-numbers.md) | Numbers to know and three worked estimates |
+| [notes/01-transactions.md](notes/01-transactions.md) | Built up from one lost update: what serializable means, how to check a trace, the anomalies, four ways to build it, deadlock, isolation levels |
+| [notes/02-job-execution.md](notes/02-job-execution.md) | Built up one failure at a time: claim, lease and heartbeat, fencing, running twice, pull or push, queues, retries, worker threads, what dies |
+| [notes/03-data-pipeline.md](notes/03-data-pipeline.md) | One example pipeline from a naive loop to a full design: shards, three layers of "do not redo", rate limits, half-way failures, reinforcement learning pipelines |
+| [notes/04-numbers.md](notes/04-numbers.md) | Numbers to know, three formulas with their reasons, and three worked estimates |
 | `rounds/jobs/01`–`04` | Long job runner · Sandbox fleet · Evaluation runs · Agent loop (unseen) |
 | `rounds/pipeline/01`–`04` | Score and filter · Rollout collection · Environment builder · Dataset versions (unseen) |
 | `rounds/pseudocode/01`–`05` | KV transactions · Two clients · No waiting · Readers never wait · Transfers (unseen) |
