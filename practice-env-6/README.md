@@ -29,6 +29,9 @@ python3 mock.py jobs/01        # one round
 
 Do not open a `key.md` before you have done the round. `t` shows the time, `done` ends early.
 
+A written attempt is kept in the round folder as `attempts/attempt-N.md`, exactly as it was written, and
+the corrected version as `solution.md`.
+
 Every round folder also has a `diagram.excalidraw`: the reference drawing for that round, with its
 numbers on it. Open it in a whiteboard editor that reads this format, after your attempt, and compare it
 with your own board. The symbols are few on purpose, so use the same ones on a real board:
