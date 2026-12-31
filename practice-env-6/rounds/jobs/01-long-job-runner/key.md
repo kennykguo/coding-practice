@@ -1,5 +1,7 @@
 # Key: Long job runner
 
+Diagram: [diagram.excalidraw](diagram.excalidraw). Open it after your attempt and compare it with your own drawing.
+
 ## Clarify
 - scale, how many, volume, per day | About 100,000 jobs a day. Mean 20 minutes, some run 6 hours.
 - user, who, client, tenant, team | About 50 internal teams. Some submit 10,000 jobs at once.

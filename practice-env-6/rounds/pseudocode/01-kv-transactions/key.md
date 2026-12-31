@@ -1,5 +1,7 @@
 # Key: Key-value store with transactions
 
+Diagram: [diagram.excalidraw](diagram.excalidraw). Open it after your attempt and compare it with your own drawing.
+
 ## Clarify
 - nested, inside, begin twice, depth | Yes, `begin` inside a transaction opens a nested one. `rollback` undoes the innermost. `commit` of a nested one merges into its parent.
 - no transaction, without begin, outside | `set` outside a transaction applies at once. `commit` or `rollback` with nothing open is an error.

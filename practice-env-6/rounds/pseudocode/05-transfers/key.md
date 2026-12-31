@@ -1,5 +1,7 @@
 # Key: Transfers
 
+Diagram: [diagram.excalidraw](diagram.excalidraw). Open it after your attempt and compare it with your own drawing.
+
 ## Clarify
 - negative, overdraft, below zero, insufficient | A balance must never go below zero. The transfer fails in that case.
 - same account, self | A transfer from an account to itself does nothing.

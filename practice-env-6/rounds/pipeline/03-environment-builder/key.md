@@ -1,5 +1,7 @@
 # Key: Environment builder
 
+Diagram: [diagram.excalidraw](diagram.excalidraw). Open it after your attempt and compare it with your own drawing.
+
 ## Clarify
 - scale, how many, volume | 300,000 checkouts. We hope for at least 100,000 good environments.
 - agent, model, setup, how long | A setup agent takes 10 to 40 minutes in a sandbox and many model calls. It often fails the first time.

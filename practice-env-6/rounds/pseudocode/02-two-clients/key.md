@@ -1,5 +1,7 @@
 # Key: Two clients
 
+Diagram: [diagram.excalidraw](diagram.excalidraw). Open it after your attempt and compare it with your own drawing.
+
 ## Clarify
 - serializable, mean, guarantee, isolation | Tell me what you think it means first.
 - block, wait, abort, retry | Either is fine. A transaction may wait, or be aborted and told to retry.

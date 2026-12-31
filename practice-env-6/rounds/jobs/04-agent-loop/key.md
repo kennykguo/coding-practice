@@ -1,5 +1,7 @@
 # Key: Agent loop
 
+Diagram: [diagram.excalidraw](diagram.excalidraw). Open it after your attempt and compare it with your own drawing.
+
 ## Clarify
 - scale, how many, concurrent | About 100,000 agent runs alive at once. Millions of steps per day.
 - step, how long, tool, duration | A model call takes 5 to 60 seconds. A tool call takes milliseconds to 30 minutes (a test suite).

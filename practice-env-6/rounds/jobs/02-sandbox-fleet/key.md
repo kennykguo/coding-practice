@@ -1,5 +1,7 @@
 # Key: Sandbox fleet
 
+Diagram: [diagram.excalidraw](diagram.excalidraw). Open it after your attempt and compare it with your own drawing.
+
 ## Clarify
 - scale, how many, concurrent, volume | Up to 200,000 sandboxes alive at once per cluster. Peaks of 500 new ones per second.
 - how long, lifetime, duration, idle | From 2 minutes to many hours. Most of the time a sandbox is idle, waiting for the model or the user.

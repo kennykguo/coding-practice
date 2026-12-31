@@ -1,5 +1,7 @@
 # Key: Evaluation runs
 
+Diagram: [diagram.excalidraw](diagram.excalidraw). Open it after your attempt and compare it with your own drawing.
+
 ## Clarify
 - scale, how many, volume, suite | 20 suites. A suite has 500 to 5,000 tasks. About 200 evaluation runs a day.
 - task, what is, how long, duration | A task: give the model a prompt, let it act for many steps in a sandbox, then run a checker. 1 to 30 minutes.

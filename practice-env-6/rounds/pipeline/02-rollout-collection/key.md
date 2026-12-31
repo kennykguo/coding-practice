@@ -1,5 +1,7 @@
 # Key: Rollout collection
 
+Diagram: [diagram.excalidraw](diagram.excalidraw). Open it after your attempt and compare it with your own drawing.
+
 ## Clarify
 - scale, how many, tasks, volume | A million tasks. Each is used once. The trainer wants 8 attempts per task, as a group.
 - how long, duration, rollout, steps | An attempt takes about 10 minutes and 30 model calls. Some take 40 minutes.

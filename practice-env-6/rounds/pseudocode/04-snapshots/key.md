@@ -1,5 +1,7 @@
 # Key: Readers never wait
 
+Diagram: [diagram.excalidraw](diagram.excalidraw). Open it after your attempt and compare it with your own drawing.
+
 ## Clarify
 - consistent, see, state, view | Everything as it was at the moment the transaction began, plus its own writes.
 - two writers, same key, conflict | One of them must fail. You choose which and when.

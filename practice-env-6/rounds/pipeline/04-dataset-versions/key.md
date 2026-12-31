@@ -1,5 +1,7 @@
 # Key: Dataset versions
 
+Diagram: [diagram.excalidraw](diagram.excalidraw). Open it after your attempt and compare it with your own drawing.
+
 ## Clarify
 - scale, size, how big, volume | About 2 billion records, 4 TB. Roughly 1 percent is new or changed each night.
 - step, stage, what do | Parse, normalize, deduplicate, language detection, a quality score from a model on our own GPUs, filter, tokenize, pack into training files.

@@ -29,6 +29,22 @@ python3 mock.py jobs/01        # one round
 
 Do not open a `key.md` before you have done the round. `t` shows the time, `done` ends early.
 
+Every round folder also has a `diagram.excalidraw`: the reference drawing for that round, with its
+numbers on it. Open it in a whiteboard editor that reads this format, after your attempt, and compare it
+with your own board. The symbols are few on purpose, so use the same ones on a real board:
+
+| Symbol | Meaning |
+|---|---|
+| Plain box | A service or a process |
+| Yellow box | Durable state: a database, an object store, a log |
+| Dashed box | Outside the system: a client, an external API |
+| Solid arrow | A request or a flow of data. The numbered ones are one request end to end, in order |
+| Dashed arrow | Background work: heartbeats, reconciling, admission |
+| Blue text | A number |
+
+The pseudocode diagrams are timelines: one line per transaction, one dot per operation, red where a
+transaction is blocked or the result is wrong.
+
 Three other modes:
 
 ```
@@ -135,6 +151,7 @@ Time by round over the week: job execution about 30%, pipeline 30%, transactions
 | `rounds/jobs/01`–`04` | Long job runner · Sandbox fleet · Evaluation runs · Agent loop (unseen) |
 | `rounds/pipeline/01`–`04` | Score and filter · Rollout collection · Environment builder · Dataset versions (unseen) |
 | `rounds/pseudocode/01`–`05` | KV transactions · Two clients · No waiting · Readers never wait · Transfers (unseen) |
+| `rounds/*/*/diagram.excalidraw` | Reference drawing for each of the 13 rounds, next to its key |
 | [rounds/deep-dive/questions.md](rounds/deep-dive/questions.md) | Slide outline, numbers to collect, question bank |
 | `cards/` | 63 recall cards in three topics |
 | [interviewer.md](interviewer.md) | Prompt for a mock with an AI interviewer |

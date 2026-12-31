@@ -172,6 +172,7 @@ def run_round(path):
     say("Time. Pens down.")
     score(name, bullets(key.get("rubric", [])), used)
     print(f"\nNow read {os.path.join('rounds', name, 'key.md')} and redraw the parts you missed.")
+    print(f"Compare your drawing with {os.path.join('rounds', name, 'diagram.excalidraw')}.")
 
 
 def run_deep_dive(path):

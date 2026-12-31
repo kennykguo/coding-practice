@@ -1,5 +1,7 @@
 # Key: No waiting
 
+Diagram: [diagram.excalidraw](diagram.excalidraw). Open it after your attempt and compare it with your own drawing.
+
 ## Clarify
 - conflict, how often, contention | Rare. Most transactions touch different keys.
 - retry, who, automatic, fail | `commit` returns CONFLICT. The caller runs the whole transaction again.

@@ -1,5 +1,7 @@
 # Key: Score and filter
 
+Diagram: [diagram.excalidraw](diagram.excalidraw). Open it after your attempt and compare it with your own drawing.
+
 ## Clarify
 - scale, how many, size, volume | 50 million examples, about 1,500 tokens each. New data arrives weekly.
 - limit, rate, quota, api, external | 5,000 requests per minute and 4 million tokens per minute, shared by everyone in the company. Calls take about 3 seconds.
