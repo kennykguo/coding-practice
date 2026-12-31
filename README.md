@@ -11,6 +11,7 @@ Each environment is self-contained, with its own README, problems and checker.
 | [practice-env-3](practice-env-3/README.md) | Custom practice environment (Python): event loop, cache, buffered I/O, DMA planner, trace tools (Nov 2026) | `python3 practice-env-3/judge.py` |
 | [practice-env-4](practice-env-4/README.md) | Custom practice environment (Python): filesystem and hashing features in parts, self-written tests graded against seeded bugs, unfamiliar-repository drill (Dec 2026) | `python3 practice-env-4/check.py` |
 | [practice-env-5](practice-env-5/README.md) | Custom practice environment (Python): eighteen problems. Thread problems (blocking queue, frame player, two periodic schedulers, task graph, thread pool, cache, ring buffer, versioned store) with a checker that finds deadlocks, graph, grid, geometry and interval problems, and a sheet of spoken questions (Dec 2026) | `python3 practice-env-5/check.py` |
+| [practice-env-6](practice-env-6/README.md) | Whiteboard and pseudocode practice, no running code: system design rounds on distributed job execution and ML data pipelines, transaction pseudocode rounds, a project deep dive, concept notes, recall cards, and a mock clock that withholds requirements and interrupts (Dec 2026) | `python3 practice-env-6/mock.py list` |
 
 ## Other folders
 
