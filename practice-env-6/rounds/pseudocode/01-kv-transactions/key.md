@@ -349,6 +349,22 @@ Questions that the interviewer may ask next, each with the reasoning.
   the loop that applies a layer to `store` runs under a lock, and a `get` that reads `store` takes the
   same lock. Round 02 starts from there.
 
+- **"The process crashes. What happens to committed data?"** In this round the answer to the clarifying
+  question was "memory only", so everything is lost. If the interviewer wants it to survive, add a
+  write-ahead log: a file that only grows. The outermost `commit` first adds one record with the writes of
+  the layer to the end of that file, then forces it onto the disk, and only then applies the layer to
+  `store` and answers. After a crash, the store is rebuilt by reading the file from the start. Nested
+  commits write nothing to the file, because they only change a parent layer. `notes/01-transactions.md`,
+  section 15, builds this up step by step.
+- **"Forcing the file onto the disk on every commit is slow. What do you do?"** Let commits that arrive
+  close together share one disk write. Each of them still answers only after that write, so nothing that
+  was promised can be lost. The faster choice is to answer before the disk write, and then a crash can
+  lose the last few milliseconds of commits. Say which one you choose. (Section 15.)
+- **"One machine is not enough. What changes?"** Divide the keys among machines by a hash of the key. A
+  transaction that writes keys on two machines must commit on both or on neither. That needs two-phase
+  commit: each machine first records that it is prepared, and a coordinator tells them to commit only
+  when all are prepared. (Section 15.)
+
 ## Curveballs
 
 The mock tool asks these during the round. The number in brackets is the minute. Model answers follow in

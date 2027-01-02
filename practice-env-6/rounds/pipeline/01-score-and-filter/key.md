@@ -340,6 +340,39 @@ changed, and its lineage record names the raw version, the code version, the pro
 version and the threshold. With those five values the same dataset can be built again and compared.
 (See 3.10.)
 
+## More follow-ups to answer aloud
+
+Candidates report these follow-ups for pipelines that call a model service. The mock tool does not ask
+them. Answer each one aloud in about two minutes, then compare.
+
+**"A worker crashes after the model answered, but before the score was stored."** That one call is made
+again and paid for twice. It cannot be avoided completely. The damage is kept small by storing each score
+in the cache as soon as it arrives, not at the end of the shard. The second answer is stored under the
+same cache key, so there is still one score per example. (See 3.4.)
+
+**"The service sometimes answers 'you are over your limit' and sometimes 'we are overloaded'. Do you
+treat them the same?"** No. "Over your limit" means that our own rate is too high, so the limiter lowers
+its rate. "Overloaded" is not caused by us, so lowering our rate does not fix it: the worker waits longer
+after each failure, plus a random time, and these failures count towards the circuit breaker. Neither one
+counts as a failure of the example, because nothing is wrong with the example.
+
+**"10,000 shards: 9,990 succeeded and 10 failed. What is the status of the run?"** Not simply "failed",
+and not simply "done". The run reports both counts, and the researcher decides: try the 10 again, or
+accept the dataset without them. If they accept, the lineage record says how many examples are missing
+and why. The status must be cheap to ask for. So the run keeps counters that change when a shard
+finishes, and a status request reads the counters, not 10,000 rows.
+
+**"A week later, somebody finds that one raw file was broken. What do you redo?"** Add one field to the
+manifest row: the raw files that the shard was cut from. Then the affected shards can be listed. A new run
+with the repaired file runs only those shards. Examples that did not change are found in the cache, and
+only the changed ones are paid for. The result is a new dataset version. The old version is never
+changed, and the lineage shows which training jobs read it, so those people can be told. (See 3.10.)
+
+**"Two people start the same run at the same moment."** Make the run id a hash of the config.
+Then the second submit finds that the run exists and gets the same run id back. Inside a run, a shard is taken by one
+worker through a write that only one can win. And every output is written under a temporary name and
+then renamed, so two writers can never leave a mixed file.
+
 ## Rubric
 
 After the round, the mock tool asks you about these one by one. Answer yes only for what you said aloud

@@ -216,6 +216,12 @@ Questions that the interviewer may ask next, each with the reasoning.
   all: keep old versions of every value and let each transaction read from a snapshot. That is round 04.
 - **"A client crashes while it holds locks."** The locks would be held forever. Give every transaction a
   time limit, and abort it when the limit passes.
+- **"Without locks: which conflicts would you detect at commit?"** Let every key carry a version number
+  that goes up by 1 on each committed write. A transaction remembers the version of every key it read.
+  At commit, under one short lock, it checks that each of those versions is still the same. If one
+  changed, another transaction committed a write to something this one read, so this one fails and runs
+  again. If none changed, its writes are applied. Checking only the keys it *wrote* is not enough: the
+  lost update of section 1 would pass, and so would write skew. Round 03 writes this out.
 
 ## Curveballs
 

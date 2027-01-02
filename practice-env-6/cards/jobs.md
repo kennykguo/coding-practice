@@ -104,3 +104,33 @@ Such a save is called a checkpoint. The next attempt loads the last checkpoint a
 Q: One team submits 50,000 jobs. How do you keep the other teams from waiting for hours?
 A: Do not hand out jobs in the order in which they arrived. Take the next job from each team in turn,
 which is called round-robin. And limit how many jobs one team may have running at the same time.
+
+Q: Some jobs must run every night. What do you add, and how do you avoid creating a run twice?
+A: A table with one row per schedule, holding the rule and the next run time. A loop inserts a job when
+that time has passed and moves the time forward, in one transaction. The job's idempotency key is the
+schedule id plus the planned time, so a second loop or a restart cannot create the same run again.
+
+Q: The scheduling loop was down for three hours. What happens to the runs that were missed?
+A: There are three possible rules: run once now, run every missed time, or skip. The right one depends on
+the job, so it is a field of the schedule. "Run once now" is the usual default: a job that refreshes
+every 5 minutes should run once, not 36 times.
+
+Q: The queue in front of the workers loses all its messages. How do you recover?
+A: Nothing is lost, because a job is accepted when its row is written to the database, before the API
+answers. A message is only a hint. A sweeper reads all waiting rows and sends a new message for each. A
+message sent twice is harmless, because the worker must still win the claim on the database.
+
+Q: The system was down for an hour and thousands of jobs are waiting. What keeps it from falling over?
+A: Workers pull jobs and claim only as many as they have free slots, so they cannot be flooded. Retries
+come back at different times because of the random extra wait. The fairness rule still takes each team
+in turn. And the number of workers follows the age of the oldest waiting job.
+
+Q: How do you release new worker code while jobs of several hours are running?
+A: A worker that must shut down stops claiming. It does not wait hours for its jobs: each job saves a
+checkpoint and is set back to waiting, and another worker continues it. Workers are replaced a few at a
+time. A checkpoint carries a format version, because new code must read what old code wrote.
+
+Q: A job needs something that the claiming worker does not have, such as a GPU. What do you do?
+A: The job row says what the job needs, and a worker says what it has when it claims, so the claim only
+matches jobs that fit. A job that fits no worker would wait forever, so a job that waits too long with
+no matching worker raises an alarm.

@@ -91,7 +91,8 @@ as an arrow: `T1 → T2` means "T1 must come before T2".
 can satisfy both, so the execution is not serializable. If the arrows never form such a loop, the
 execution is serializable, and the arrows tell you the order.
 
-The execution from section 1, with A and B as the two transactions:
+The execution from section 1, with A and B as the two transactions. The number on the left is the order
+in time: line 1 happens first and line 4 happens last. The letter says which transaction did that step:
 
 ```
 1   A: read x
@@ -421,3 +422,86 @@ in full. Come back to this list after you have read it.
 - **"Mark the job done" and "store the result" are two separate writes.** A crash between them leaves a
   job that is done with no result. The fix: put both in one transaction, or arrange that a single write
   decides both.
+
+## 15. Surviving a crash: the write-ahead log
+
+Everything so far keeps the store in memory. This section is about a follow-up question that
+interviewers ask after the basic store works: "what happens when the process crashes?"
+
+**The problem.** A client commits `x = 5` and gets the answer OK. One second later the process crashes.
+Memory is gone, so `x = 5` is gone. But the client was told OK. Section 2 called the guarantee that is
+broken here *durable*: once `commit` has returned, the data survives a crash.
+
+**The simplest fix, and why it fails.** On every commit, write the whole store to a file. Two things go
+wrong. First, it is slow: a store of a million keys is written again for a change to one key. Second, a
+crash in the middle of the write leaves half a file, and now even the old data is lost.
+
+**The fix: write only the change, at the end of a file.** Keep a file that only grows. On commit, add
+one record to its end. The record holds the writes of that transaction. Adding to the end of a file is
+called an *append*. The file is called a **write-ahead log**. "Ahead" means: the record is written
+before the change is applied to the store in memory.
+
+**One detail decides whether it works.** When a program writes to a file, the operating system first
+keeps the bytes in its own memory and puts them on the disk later. A crash of the machine loses those
+bytes. A call named **sync** forces them onto the disk and returns only when they are there. So the
+order inside `commit` is fixed:
+
+```
+commit(txn):
+    record = { id: txn.id, writes: txn.writes }   # a delete is a write of the tombstone
+    log.append(record, checksum(record))          # 1. write the record at the end of the log
+    log.sync()                                    # 2. force it onto the disk
+    for key, value in txn.writes:                 # 3. only now change the store in memory
+        store[key] = value
+    return OK                                     # 4. only now tell the client
+```
+
+A *checksum* is a small number computed from the bytes of the record. It lets a reader notice a record
+that was only half written.
+
+**Starting again after a crash.** The store starts empty. Read the log from the first record to the
+last and apply each record in order. This is called *replay*. The last record may be cut off, because
+the crash came in the middle of step 1. Its checksum does not match, so it is ignored. That is correct:
+that `commit` never reached step 4, so no client was told OK.
+
+Check the three moments at which a crash can come:
+
+| Crash comes | What is on disk | After replay | Correct because |
+|---|---|---|---|
+| Before step 2 finished | No record, or half of one | The transaction is gone | The client never got OK |
+| After step 2, before step 4 | The full record | The transaction is there | Nothing was promised, and being there breaks nothing |
+| After step 4 | The full record | The transaction is there | The client got OK, and the data survived |
+
+The middle row has one consequence. The client got no answer, so it does not know whether its commit
+happened. If it sends the same request again, the write would happen twice. The fix is the idempotency
+key from section 14.
+
+**What about transactions that were still open?** Nothing of them is in the log. Their writes were only
+in their own private layer in memory. The crash removes them, which is the same as a rollback.
+
+**Problem: sync is slow.** One sync takes a few milliseconds on a fast disk. (This is a rough figure;
+say it as an assumption.) With one sync per commit, the store commits only a few hundred times per
+second. The fix is called **group commit**. Commits that arrive close together append their records, and
+then one sync covers all of them. Each of those commits still returns only after the sync, so the
+promise holds. The other choice is to answer OK before the sync. That is faster, but a crash can lose
+the commits of the last few milliseconds. Say which one you choose and what it costs.
+
+**Problem: the log grows forever.** Replay then takes longer and longer. The fix: now and then, write
+the whole store to a new file. This file is called a *snapshot* here (not the same thing as the
+snapshots of section 9). Write it under a temporary name and rename it at the end, so that a crash never
+leaves half a snapshot. Note which log record it includes. All older log records can be deleted. Starting
+again is then: load the newest snapshot, and replay only the records after it.
+
+**One more step that interviewers take: several machines.** One machine cannot hold all keys. So the
+keys are divided among machines, for example by a hash of the key. Each machine has its own log. A
+transaction that writes keys on two machines must commit on both or on neither. The usual way is
+*two-phase commit*: a coordinator asks each machine to write a "prepared" record to its log, and it
+tells them to commit only when all have done so. The weakness: if the coordinator dies after the
+prepare, the machines must wait, with their locks held.
+
+**Sentences to have ready.**
+
+- "Append the record, sync, apply to memory, then answer. In that order."
+- "After a crash I replay the log and ignore a last record whose checksum is wrong."
+- "One sync per commit limits the rate, so I let several commits share one sync."
+- "A snapshot now and then keeps the log short."

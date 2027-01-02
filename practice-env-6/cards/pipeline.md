@@ -104,3 +104,33 @@ Q: How do you find the bottleneck of a pipeline, and what follows from it?
 A: Work out the rate of each stage. The slowest stage sets the speed of the whole pipeline, and that
 stage is the bottleneck. Give the other stages only enough workers to keep up with it, because more
 would be waste.
+
+Q: A worker crashes after the model answered but before the score was stored. What happens?
+A: That one call is made again and paid for twice. It cannot be avoided completely. Keep the loss small
+by storing each score in the cache as soon as it arrives, not at the end of the shard. The second answer
+goes under the same cache key, so there is still one score per example.
+
+Q: The service answers "you are over your limit" or "we are overloaded". Why treat them differently?
+A: "Over your limit" means our own rate is too high, so the limiter lowers its rate. "Overloaded" is not
+caused by us: the worker waits longer after each failure, plus a random time, and these failures count
+towards the circuit breaker. Neither counts against the example.
+
+Q: Of 10,000 shards, 10 failed. What is the status of the run, and how is it answered cheaply?
+A: The run reports both counts, and the researcher decides whether to try the 10 again or to accept the
+dataset without them. If accepted, the lineage record says what is missing. The run keeps counters that
+change when a shard finishes, so a status request does not read 10,000 rows.
+
+Q: A week after a run, one raw file turns out to be broken. What do you redo?
+A: Only the shards cut from that file, which the manifest records. Unchanged examples are found in the
+cache, so only changed ones are paid for. The result is a new dataset version. The old one is never
+changed, and the lineage shows which training jobs read it.
+
+Q: Groups with a failed attempt are dropped. Why is that a danger for training?
+A: Long, hard tasks run longer, so they fail more often for reasons that have nothing to do with the
+model. Dropping them gives the trainer an easier mix of tasks than intended, and nobody sees it. So
+every drop is recorded with its task and reason, and dropped tasks are tried again later.
+
+Q: The model does something invalid during an attempt. Remove the attempt from the data?
+A: No. An attempt that failed because of the infrastructure gets no reward and is made again. An attempt
+where the model itself did something bad stays in the data with a low reward. If it were removed, the
+model would never be told that the action was bad.

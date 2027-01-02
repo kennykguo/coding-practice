@@ -100,3 +100,23 @@ asks every machine to prepare, which means to promise durably that it is able to
 promised, the coordinator tells all of them to commit. The weakness: if the coordinator dies after the
 promises, the machines must wait with their locks held, because they may neither commit nor give up on
 their own.
+
+Q: The store is in memory and the process crashes. How do you keep committed data?
+A: Keep a file that only grows, called a write-ahead log. On commit, add one record with the
+transaction's writes to the end of the file, force it onto the disk, then change the store in memory,
+and only then answer OK. After a crash, rebuild the store by reading the file from the start.
+
+Q: After a crash, the last record in the log is only half written. What do you do with it?
+A: Ignore it. Every record carries a checksum, a small number computed from its bytes, and a half-written
+record does not match its checksum. Ignoring it is correct: that commit never answered OK, so no client
+was promised anything.
+
+Q: Forcing the log onto the disk on every commit is slow. What are the two choices?
+A: One: let commits that arrive close together share a single disk write, and answer each of them only
+after it. This is called group commit, and nothing promised can be lost. Two: answer before the disk
+write. That is faster, but a crash loses the commits of the last few milliseconds.
+
+Q: Without locks, which conflicts must a transaction detect at commit?
+A: Every key has a version number that goes up on each committed write. The transaction remembers the
+version of each key it read. At commit it checks, under one short lock, that those versions are
+unchanged. Checking only the keys it wrote is not enough: a lost update would pass.

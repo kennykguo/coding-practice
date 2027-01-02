@@ -343,6 +343,30 @@ the 60,000 it already has. The trainer takes 256 groups every 3 minutes, whateve
 attempts at once would only make more finished groups wait, become too old and be dropped. Training gets
 faster only if a training step gets faster, or if attempts get shorter.
 
+## More follow-ups to answer aloud
+
+These come from public write-ups of real training systems. The mock tool does not ask them. Answer each
+one aloud in about two minutes, then compare.
+
+**"You drop a group when one slot fails three times. What does that do to the data?"** It changes the
+mix of tasks. A long, hard task runs for more minutes, so it has more chances to hit a crash or a time
+limit. Dropped groups therefore come more often from hard tasks, and the trainer sees an easier mix than
+intended. Nobody notices, because a dropped group leaves no trace. So every drop is recorded with its
+task and its reason, and the drop rate is watched per kind of task. A dropped task is tried again later
+instead of being removed for good. And the time limit grows with the size of the task.
+
+**"Why not simply remove every attempt that went wrong?"** Two kinds of "went wrong" must be kept apart.
+If the infrastructure failed, the attempt says nothing about the model, so it gets no reward and is made
+again (3.6). If the model itself did something bad, for example it sent a command that cannot be run,
+that attempt must stay in the data with a low reward. If it were removed, the model would never be told
+that the action was bad, and it could even learn to use it as a way out of hard tasks.
+
+**"How do you tell 'the environment is broken' from 'the model did badly'?"** Three signs. The check
+before the run: the known correct solution must pass 5 times out of 5 (3.8). The place of the failure: a
+failure before the model's first action cannot be the model's fault. And the history of the task: a task
+on which every attempt fails, across several versions of the weights, is more likely broken than hard.
+Such a task is set aside for a person to look at.
+
 ## Rubric
 
 After the round, the mock tool asks you about these one by one. Answer yes only for what you said aloud

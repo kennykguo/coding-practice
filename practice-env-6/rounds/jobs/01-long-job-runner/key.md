@@ -305,6 +305,55 @@ less often. Keep heartbeats in the memory of the API servers and write to the da
 Split the jobs over several databases by team. After that the next limit is the reaper, because a single
 process that scans all the jobs becomes too slow, so the jobs are divided among several reapers.
 
+## More follow-ups to answer aloud
+
+Candidates report these follow-ups for job systems. The mock tool does not ask them. Answer each one
+aloud in about two minutes, then compare.
+
+**"Some jobs must run every night at 2 am. What do you add?"** A second table with one row per schedule.
+The row holds what to run, the rule ("every day at 02:00") and `next_run_at`. A small loop looks for rows
+whose `next_run_at` has passed. For each, it inserts a job row and moves `next_run_at` to the next time,
+both in one transaction. The idempotency key of that job is the schedule id plus the planned time. So two
+copies of the loop, or a restart, cannot create the same run twice. After that, the job is an ordinary job.
+
+**"The loop was down from 2 am to 5 am. What happens to the run that was missed?"** There are three
+possible rules: run it once now, run every missed time, or skip it. Which is right depends on the job. A
+nightly report should run once now. A "refresh every 5 minutes" job should run once, not 36 times. So the
+rule is a field of the schedule, and "run once" is the default.
+
+**"You added a queue, and it lost all its messages. How do you recover?"** Nothing is lost. A job counts
+as accepted at the moment its row is written, and that happens before the API answers. A message in the
+queue was only a hint that a job may be ready. So a sweeper process reads all PENDING rows whose
+`run_after` has passed and sends a new message for each. Sending one message twice is harmless, because
+the worker still has to win the claim on the database. (See 3.10.)
+
+**"One job crashes every worker that runs it."** Such a job is called a *poison job*. The attempt number
+goes up at the claim, before the job runs, so a crash still counts. After 3 attempts the job becomes
+FAILED with the reason "attempt limit", and it stays there for a person to look at. Without that limit
+it would take down one worker after another, forever. Keep the last error and the names of the workers
+in the row, so that a person can tell a bad job from a bad machine.
+
+**"The system was down for an hour. Now 4,000 jobs are waiting. What happens when it comes back?"** The
+number comes from 1.2 jobs per second × 3,600 seconds. Workers pull jobs, and each worker only claims as
+many as it has free slots. So the workers cannot be flooded. Three things still need care. Failed jobs
+come back at different times, because `run_after` adds a random extra wait. The fairness rule still
+applies, so one team's backlog does not block the others. And the number of workers should follow the
+age of the oldest PENDING job, not the CPU load, because waiting jobs are what the users feel.
+
+**"How do you release new worker code while 6-hour jobs are running?"** A worker that is told to shut
+down first stops claiming. Waiting for its jobs to finish could take 6 hours, so it does not wait: each
+job saves a checkpoint, and the worker sets the job back to PENDING. Another worker continues from the
+checkpoint. Replace a few workers at a time, so that most of the capacity stays up. One more point: old
+code wrote the checkpoint and new code reads it. So a checkpoint carries a format version, and new code
+must be able to read the previous one.
+
+**"A job needs a GPU. The worker that claims it has none."** The job row says what the job needs, for
+example a GPU or 64 GB of memory. A worker says what it has when it claims, and the claim only matches
+jobs that fit. A job that fits no worker would wait forever, so a job that is PENDING for too long with
+no matching worker raises an alarm. If a job needs a large image (the packaged program and its files),
+fetching it takes minutes. So prefer a worker that already has that image, and send heartbeats during
+the fetch so that the lease does not run out.
+
 ## Rubric
 
 After the round, the mock tool asks you about these one by one. Answer yes only for what you said aloud

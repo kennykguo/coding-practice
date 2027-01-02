@@ -151,6 +151,7 @@ Time by round over the week: job execution about 30%, pipeline 30%, transactions
 
 | Path | What |
 |---|---|
+| [research.md](research.md) | What is known about the real questions, how reliable each piece of evidence is, and what to change in the practice |
 | [notes/01-transactions.md](notes/01-transactions.md) | Built up from one lost update: what serializable means, how to check a trace, the anomalies, four ways to build it, deadlock, isolation levels |
 | [notes/02-job-execution.md](notes/02-job-execution.md) | Built up one failure at a time: claim, lease and heartbeat, fencing, running twice, pull or push, queues, retries, worker threads, what dies |
 | [notes/03-data-pipeline.md](notes/03-data-pipeline.md) | One example pipeline from a naive loop to a full design: shards, three layers of "do not redo", rate limits, half-way failures, reinforcement learning pipelines |
@@ -160,6 +161,6 @@ Time by round over the week: job execution about 30%, pipeline 30%, transactions
 | `rounds/pseudocode/01`–`05` | KV transactions · Two clients · No waiting · Readers never wait · Transfers (unseen) |
 | `rounds/*/*/diagram.excalidraw` | Reference drawing for each of the 13 rounds, next to its key |
 | [rounds/deep-dive/questions.md](rounds/deep-dive/questions.md) | Slide outline, numbers to collect, question bank |
-| `cards/` | 63 recall cards in three topics |
+| `cards/` | 79 recall cards in three topics |
 | [interviewer.md](interviewer.md) | Prompt for a mock with an AI interviewer |
 | `mock.py` | Clock, withheld requirements, curveballs, self-score, drill |
